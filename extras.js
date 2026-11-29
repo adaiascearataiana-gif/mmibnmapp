@@ -2195,7 +2195,8 @@ setTimeout(()=>{ try{ if(document.querySelector('#content .semana-badge') && (wi
 .topbar .ttl.ola .ola-info2{display:none!important}
 .topbar .ttl.ola .ola-info3{display:flex!important;align-items:center;gap:6px;margin-top:3px;opacity:1!important;font-size:13.5px;font-weight:800;color:#fff;letter-spacing:.1px;white-space:nowrap}
 .topbar .ttl.ola .ola-tp{white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.35)}
-.topbar .ttl.ola .ola-sd{white-space:nowrap;background:#ffd60a;color:#2b2100;border-radius:999px;padding:2px 9px 2px 7px;font-weight:900;font-size:13.5px;line-height:1.35;box-shadow:0 1px 4px rgba(0,0,0,.3),inset 0 0 0 1.5px rgba(255,255,255,.55)}
+.topbar .ttl.ola .ola-sd{white-space:nowrap;background:#ffd60a;color:#2b2100;border-radius:999px;padding:2px 9px 2px 7px;font-weight:900;font-size:13.5px;line-height:1.35;box-shadow:0 1px 4px rgba(0,0,0,.3),inset 0 0 0 1.5px rgba(255,255,255,.55);cursor:pointer}
+.topbar .ttl.ola .ola-sd:active{filter:brightness(.92)}
 .topbar .ttl.ola .ola-sd.neg{background:#ff5d5d;color:#fff}
 .topbar .ttl.ola .ola-sd:empty,.topbar .ttl.ola .ola-tp:empty{display:none}
 @media (max-width:350px){.topbar .ttl.ola .ola-info,.topbar .ttl.ola .ola-info3,.topbar .ttl.ola .ola-sd{font-size:12px!important}.topbar .ttl.ola .ola-sd{padding:1px 7px 1px 5px}.topbar .ttl.ola .ola-info3{gap:4px}}
@@ -2209,6 +2210,9 @@ function barraTopo2(){
     const a=i3.querySelector('.ola-tp'), b=i3.querySelector('.ola-sd');
     if(a.textContent!==tp) a.textContent=tp; if(b.textContent!==sd) b.textContent=sd;
     const neg=_saldo!=null&&_saldo<0; if(b.classList.contains('neg')!==neg) b.classList.toggle('neg',neg);
+    /* toque no "💰 Caixa" abre o Setor Financeiro, igual ao item do menu ☰ */
+    if(!b._clkFin){ b._clkFin=1; b.setAttribute('role','button'); b.title='Abrir o Setor Financeiro';
+      b.addEventListener('click',function(e){ e.stopPropagation(); if(typeof go==='function') go('financeiro'); }); }
   }catch(_){}
 }
 setInterval(barraTopo2,1000); setTimeout(barraTopo2,350);
@@ -3973,5 +3977,88 @@ white-space:pre-wrap;font-family:inherit;font-size:14px;background:#f6faf8;borde
 
 .cc-sheet-bg{align-items:center!important;padding:16px!important;box-sizing:border-box}
 .cc-sheet{border-radius:18px!important;max-height:86vh!important;padding-bottom:20px!important}
+`; document.head.appendChild(st);
+})();
+
+/* ======================= 51) 🎧 PLAYER FLUTUANTE: o áudio continua tocando ao trocar de tela =======================
+   Antes: o <audio id="plAudio"> vivia dentro da própria página da música. Ao
+   trocar de aba/tela, o #content inteiro era reescrito (innerHTML) e o player
+   era destruído junto — o áudio parava na hora.
+   Agora: assim que o #content está prestes a ser reescrito, se houver um
+   áudio tocando, ele é "resgatado" (movido, sem recriar — mantém o id="plAudio"
+   para não quebrar outras partes do código que dependem dele, como o ajuste
+   de tom por aparelho) para uma barrinha flutuante fora do #content. Toca em
+   qualquer tela até: você apertar ✕, o áudio acabar, ou outro áudio ser tocado
+   em qualquer lugar do app (a regra "só um de cada vez" de cima continua
+   valendo, pois o elemento resgatado continua no documento). */
+(function(){
+  let miniEl=null, barNo=null;
+
+  function nomeAtual(){
+    try{ const n=document.getElementById('plNome'); if(n && n.textContent.trim()) return n.textContent.trim(); }catch(_){}
+    try{ const m=(DB.musicas||[]).find(x=>x.id===musicaAberta); if(m) return m.titulo; }catch(_){}
+    return '🎵 Áudio';
+  }
+  function criaBarra(){
+    if(barNo) return barNo;
+    barNo=document.createElement('div'); barNo.id='auMini'; barNo.className='au-mini';
+    barNo.innerHTML='<button id="auMiniPlay" aria-label="Pausar/Tocar">⏸</button>'+
+      '<span id="auMiniNome" class="au-mini-nm"></span>'+
+      '<button id="auMiniStop" aria-label="Parar">✕</button>';
+    document.body.appendChild(barNo);
+    barNo.querySelector('#auMiniPlay').onclick=()=>{ if(!miniEl) return; if(miniEl.paused) miniEl.play().catch(()=>{}); else miniEl.pause(); };
+    barNo.querySelector('#auMiniStop').onclick=()=>pararMini();
+    return barNo;
+  }
+  function atualizaIcone(){ const b=barNo&&barNo.querySelector('#auMiniPlay'); if(!b||!miniEl) return; b.textContent=miniEl.paused?'▶':'⏸'; }
+  function pararMini(){
+    if(miniEl){ try{ miniEl.pause(); }catch(_){} try{ miniEl.remove(); }catch(_){} miniEl=null; }
+    if(barNo) barNo.classList.remove('on');
+    document.body.classList.remove('au-mini-aberta');
+  }
+  window.__auPararMini=pararMini;
+
+  function migraSeTocando(){
+    try{
+      const a=document.getElementById('plAudio');
+      if(!a || !(a instanceof HTMLMediaElement) || a.paused) return;
+      if(miniEl===a) return;
+      if(miniEl && miniEl!==a) pararMini();
+      const nome=nomeAtual();
+      a.controls=false; a.style.display='none';
+      criaBarra();
+      barNo.insertBefore(a, barNo.firstChild);
+      barNo.querySelector('#auMiniNome').textContent=nome;
+      barNo.classList.add('on'); document.body.classList.add('au-mini-aberta');
+      miniEl=a;
+      a.addEventListener('play',atualizaIcone); a.addEventListener('pause',atualizaIcone); a.addEventListener('ended',pararMini);
+      atualizaIcone();
+    }catch(_){}
+  }
+
+  /* intercepta QUALQUER troca de tela que reescreva #content (go(), abrirMusica(),
+     editorCifra(), etc.) — funciona para qualquer tela atual e futura, sem precisar
+     alterar cada função que troca de página. */
+  const contentEl=document.getElementById('content');
+  if(contentEl){
+    const desc=Object.getOwnPropertyDescriptor(Element.prototype,'innerHTML') || Object.getOwnPropertyDescriptor(HTMLElement.prototype,'innerHTML');
+    if(desc && desc.set){
+      Object.defineProperty(contentEl,'innerHTML',{
+        configurable:true, enumerable:true,
+        get(){ return desc.get.call(this); },
+        set(v){ migraSeTocando(); desc.set.call(this,v); }
+      });
+    }
+  }
+
+  const st=document.createElement('style'); st.textContent=`
+.au-mini{position:fixed;left:10px;right:10px;bottom:10px;z-index:200;display:none;align-items:center;gap:10px;
+  background:var(--verde-escuro,#0b3d2e);color:#fff;border-radius:16px;padding:8px 10px;box-shadow:0 6px 20px rgba(0,0,0,.35)}
+.au-mini.on{display:flex}
+.au-mini #auMiniPlay,.au-mini #auMiniStop{flex:none;width:38px;height:38px;border-radius:50%;border:0;background:rgba(255,255,255,.18);color:#fff;font-size:16px;display:flex;align-items:center;justify-content:center}
+.au-mini #auMiniStop{background:rgba(255,255,255,.1);font-size:13px}
+.au-mini-nm{flex:1;min-width:0;font-size:13.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.au-mini-aberta .fab{bottom:142px}
+body.au-mini-aberta .toast{bottom:144px}
 `; document.head.appendChild(st);
 })();

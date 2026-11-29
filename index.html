@@ -412,7 +412,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
    Persistencia local (localStorage). Pontos de integracao
    para Google Login / Google Drive marcados com [INTEGRACAO].
 ============================================================ */
-const VERSION = 'v1.4.9';
+const VERSION = 'v1.5.1';
 const DB_KEY = 'ibnm_mm_db_v1';
 const SES_KEY = 'ibnm_mm_sessao';
 const LOGO = document.getElementById('logoTpl').innerHTML;
@@ -1502,19 +1502,11 @@ function edBindEditor(){ const el=edEl(); if(!el) return; edInit(); atualizaTom(
   el.addEventListener('paste', function(e){ e.preventDefault(); const t=((e.clipboardData||window.clipboardData).getData('text')||''); document.execCommand('insertText',false,t); });
   el.addEventListener('keydown', function(e){ if(e.ctrlKey||e.metaKey){ const k=e.key.toLowerCase(); if(k==='z'){ e.preventDefault(); edUndo(); } else if(k==='y'){ e.preventDefault(); edRedo(); } } });
 }
-function addAudio(id){ const m=DB.musicas.find(x=>x.id===id); const nome=$('#edAudNome').value.trim(); let v=$('#edAudUrl').value.trim();
-  if(!nome||!v) return toast('Informe nome e link/ID.');
-  let url=v; const mt=v.match(/[-\w]{25,}/); if(!/^https?:/.test(v) && mt) url=driveUrl(v); else if(mt && v.includes('drive.google')) url=driveUrl(mt[0]);
-  m.audios=m.audios||[]; m.audios.push({nome,url}); saveDB(); editorCifra(id); }
-function removerAudio(id,i){ const m=DB.musicas.find(x=>x.id===id); m.audios.splice(i,1); saveDB(); editorCifra(id); }
-function salvarCifra(id,publicar){ const m=DB.musicas.find(x=>x.id===id);
-  m.titulo=$('#edTit').value.trim()||m.titulo; m.artista=$('#edArt').value.trim(); m.youtube=$('#edYt').value.trim();
-  m.cifra=getCifraHtml(); m.letra=$('#edLetra').value;
-  if(publicar){ const jaPub=m.publicada; m.publicada=true; saveDB();
-    if(!jaPub){ notificarTodos('\uD83C\uDFBC','Nova música disponível','"'+m.titulo+'" foi publicada no app. Confira a cifra, letra e áudio!'); }
-    toast('Publicado!'+((typeof APP_CFG!=='undefined'&&APP_CFG.notif_cfg&&APP_CFG.notif_cfg.auto_musica)?' Todos foram notificados.':' Avise pela Central de avisos quando quiser.')); abrirMusica(id,'cifra');
-  } else { saveDB(); toast('Rascunho salvo.'); }
-}
+/* v149: addAudio/removerAudio/salvarCifra antigas (só localStorage, nunca
+   salvavam no Supabase) removidas daqui — eram uma duplicata morta da versão
+   de verdade (mais abaixo, "async function", que já salva no banco). Como
+   JavaScript deixa a declaração mais recente "vencer", a versão de baixo já
+   era a que rodava de fato; esta aqui só confundia quem lesse o código. */
 </script>
 <script>
 /* ============== ESCALA SEMANAL ============== */
@@ -2436,7 +2428,7 @@ async function salvarDriveCfg(){
   _gisTok=null; _gisExp=0; toast('Client ID salvo!'); go('admin');
 }
 /* ---------- PWA + NOTIFICACOES ---------- */
-window.APP_V='v148';
+window.APP_V='v150';
 /* Confere a versão direto na rede (sem depender do ciclo do service worker):
    se o sw.js estiver à frente do que está rodando, limpa os caches do app
    e recarrega — a página vem nova da rede e os scripts também. */

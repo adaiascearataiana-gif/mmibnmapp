@@ -1,0 +1,94 @@
+ATUALIZAÇÃO v150 — Ministério de Música IBNM
+==============================================
+
+⚠️ IMPORTANTE: se você já baixou um arquivo "mmibnmapp_atualizacao_v150.zip"
+antes desta mensagem, DESCARTE-O e use só este novo (v150). O v149 inicial
+foi montado em cima de uma cópia desatualizada do código (sem perceber na
+hora) e podia apagar funções novas que vocês já tinham no app. Este aqui foi
+refeito em cima do código atual de verdade (extras.js v1.52), então é seguro
+instalar — e já inclui também o item 3 abaixo, pedido depois da v149.
+
+0) NOVO (v150): tocar no "💰 Caixa" na barra verde abre o Setor Financeiro
+   -------------------------------------------------------------------------
+   Agora, tocar em cima do "💰 Caixa: R$ ..." que aparece no topo (barra
+   verde, do lado do relógio/clima) abre direto o Setor Financeiro — igual
+   acontece ao tocar em "Setor Financeiro" no menu ☰.
+
+1) NOVO: o áudio agora continua tocando ao trocar de tela
+   -------------------------------------------------------
+   Antes, ao sair da aba "Áudio" de uma música (ou de qualquer tela com áudio
+   tocando) para outro lugar do app, o som parava na hora — a tela era
+   redesenhada do zero e o player era destruído junto.
+
+   Agora, quando você sai de uma tela com áudio tocando, ele não é mais
+   destruído: aparece uma barrinha flutuante (com o nome do áudio, botão de
+   pausar/tocar e um ✕ para parar) que fica por cima de qualquer tela do app,
+   e o áudio continua tocando normalmente enquanto você navega.
+   Ele só para de vez quando:
+     • você aperta o ✕ na barrinha,
+     • o áudio termina sozinho, ou
+     • outro áudio é tocado em qualquer canto do app (como já era antes —
+       nunca toca mais de um ao mesmo tempo).
+
+2) CORREÇÃO: código duplicado nas funções de editar cifra/áudio
+   ---------------------------------------------------------------
+   Encontramos (e removemos) uma cópia antiga e morta das funções
+   addAudio/removerAudio/salvarCifra dentro do index.html — uma versão velha
+   que só salvava no celular (nunca no banco de dados) e ficava coexistindo
+   com a versão nova e correta (que salva no Supabase). Na prática, por como
+   o JavaScript funciona, a versão nova sempre "vencia" e era a que de fato
+   rodava — mas deixar as duas ali era um risco: bastava uma mudança futura
+   de ordem no código para a versão velha e quebrada voltar a valer sem
+   ninguém perceber. Removido por segurança.
+
+SOBRE "excluir/substituir áudio gravado no app"
+--------------------------------------------------
+Conferimos o código das 3 telas que gerenciam áudio de música (aba "Áudio"
+de cada música, "Áudios por voz" Principal/Back1/Back2, e o Editor de Cifra)
+e, em TODAS elas, o botão de excluir (🗑️ ou "Remover") já existe e trata
+áudio gravado no app exatamente igual a áudio enviado por arquivo ou link —
+tecnicamente não encontramos diferença no código entre os dois casos.
+
+A suspeita mais forte é que isso seja o MESMO problema de cache que já
+resolvemos nas versões anteriores (v148): o celular pode estar rodando uma
+cópia antiga do app guardada no Service Worker. Depois de instalar esta
+atualização, feche o app completamente e abra de novo — se o problema
+continuar, me diga exatamente em qual das 3 telas acima você tentou (ou
+mande um print) que eu investigo mais fundo.
+
+SOBRE "alguns usuários reclamam que o áudio não toca" (aviso "ainda não foi
+liberado pelo ADM")
+--------------------------------------------------------------------------
+Isso NÃO é um bug novo — é um aviso que o próprio app já mostra de propósito
+quando um áudio foi enviado ao Google Drive mas o arquivo ficou "privado"
+(não compartilhado). Nesse caso, só quem tem uma sessão do Google conectada
+no app consegue abrir o arquivo; os outros membros veem o aviso.
+
+O app já tem uma correção automática para isso:
+  • Quando um ADM com o Google Drive conectado abre a tela do áudio e vê o
+    aviso, aparece um botão "🔧 Liberar para todos" — um toque libera o
+    arquivo pra sempre.
+  • Tem também uma ferramenta de verificação em lote: Painel do ADM →
+    Conectividade → "🩺 Verificar todos os áudios" — ela confere TODOS os
+    áudios da igreja de uma vez e libera os que estiverem privados.
+  • O app também tenta se auto-corrigir 1x por dia sozinho quando um ADM com
+    o Drive conectado está logado.
+
+O QUE FAZER AGORA: peça para o Cleyton (ou outro ADM com o Google Drive
+conectado no celular dele) abrir Painel → Conectividade → "🩺 Verificar
+todos os áudios" uma vez. Isso deve liberar o áudio do "Back 2" e qualquer
+outro que esteja com o mesmo problema. Se o botão "🔧 Liberar para todos" ou
+a opção "🩺 Verificar todos os áudios" não aparecerem para ele mesmo sendo
+ADM, me avise — aí sim pode ser um bug de verdade (a permissão de ADM não
+está sendo reconhecida) e eu confiro.
+
+COMO INSTALAR (Termux)
+------------------------
+cd ~/mmibnmapp
+unzip -o ~/storage/downloads/mmibnmapp_atualizacao_v150.zip
+git add -A
+git commit -m "v150: caixa clicável + player flutuante + limpeza de código duplicado"
+git push
+
+Depois: feche o app e abra de novo (ou recarregue puxando a tela) para o
+celular baixar a versão nova em vez da antiga guardada em cache.
