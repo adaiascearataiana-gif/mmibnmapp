@@ -53,7 +53,7 @@ const clean = l => strip(l).replace(/(\S)\s*-\s+(?=\S)/g,'$1').replace(/(\S)\s+-
 .cc-tools .tog.cc-part{margin:0;position:static;height:38px;box-sizing:border-box;white-space:nowrap}
 .cc-tools .tog.cc-edit[aria-pressed="true"]{background:var(--dourado);border-color:var(--dourado-esc);color:var(--verde-escuro)}
 .cc-tools .cc-yt-chip{border-color:#c0392b;color:#c0392b;background:#fdf1ef}
-.cc-tools .chip{display:inline-flex;align-items:center;gap:2px;height:38px;padding:0 6px;border:1px solid var(--dourado-esc);background:#fffbea;border-radius:10px}
+.cc-tools .chip{display:inline-flex;align-items:center;gap:2px;min-height:38px;height:auto;padding:4px 6px;border:1px solid var(--dourado-esc);background:#fffbea;border-radius:10px;flex-wrap:wrap;row-gap:2px}
 .cc-tools .chip button{border:none;background:none;font-size:19px;font-weight:800;color:var(--verde-escuro);cursor:pointer;padding:2px 9px}
 .cc-tools .chip .lbl{font-size:13px;color:#556}
 .cc-tools .chip .lbl b{color:var(--verde-escuro)}

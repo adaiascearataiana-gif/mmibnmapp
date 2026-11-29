@@ -1140,7 +1140,13 @@ function marcaListas(){
       else if(!hr && tb && (!tb.previousElementSibling || !tb.previousElementSibling.classList.contains('bk-bar'))) tb.insertAdjacentHTML('beforebegin','<label class="bk-bar"><input type="checkbox" onchange="bkTudoTab(this,true)"> TUDO</label>');
       return;
     }
-    filhos.forEach(r=>{ if(r.querySelector(':scope > .bk-cb')) return; r.insertAdjacentHTML('afterbegin',cbHTML('')); r.classList.add('bk-row'); });
+    filhos.forEach(r=>{ if(r.querySelector(':scope > .bk-cb,:scope > .bk-wrap')) return;
+      /* a caixinha fica JUNTO com o 1º bloco da linha (nome/descrição), como um único
+         bloco — assim, numa tela estreita ou com fonte maior, os dois quebram de linha
+         JUNTOS (nunca a caixinha isolada acima do nome) */
+      const alvo=r.firstElementChild, wrap=document.createElement('span'); wrap.className='bk-wrap';
+      if(alvo){ r.insertBefore(wrap,alvo); wrap.appendChild(alvo); } else r.insertBefore(wrap,r.firstChild);
+      wrap.insertAdjacentHTML('afterbegin',cbHTML('')); r.classList.add('bk-row'); });
     if(!p.previousElementSibling || !p.previousElementSibling.classList.contains('bk-bar')) p.insertAdjacentHTML('beforebegin','<label class="bk-bar"><input type="checkbox" onchange="bkTudo(this)"> TUDO</label>');
   });
 }
@@ -1709,7 +1715,7 @@ addEventListener('resize',()=>{ document.querySelectorAll('#content .mx-acoes,#c
 #content .zoom-bar.mx-tools .zh{display:none}
 #content .zoom-bar.mx-tools > button{margin:0!important;min-width:40px;height:38px;padding:0 10px;border-radius:10px;font-weight:800;font-size:14px;border:1.5px solid #cfdcec;background:#e6eef8;color:#2a4769;flex:0 0 auto}
 #content .zoom-bar.mx-tools > button.rst{background:#eef0f3;color:#46505b;border-color:#dde1e6}
-#content .zoom-bar.mx-tools .mm-tom,#content .cc-gv .chip.mx-tom{margin:0;height:38px;background:#fdf2cf!important;border:1.5px solid #efd88d!important;border-radius:10px;display:inline-flex;align-items:center;justify-content:space-between;flex:1 1 150px;min-width:0;color:#6f5100}
+#content .zoom-bar.mx-tools .mm-tom,#content .cc-gv .chip.mx-tom{margin:0;min-height:38px;height:auto;background:#fdf2cf!important;border:1.5px solid #efd88d!important;border-radius:10px;display:inline-flex;align-items:center;justify-content:space-between;flex:1 1 150px;min-width:0;color:#6f5100;flex-wrap:wrap;row-gap:2px}
 #content .zoom-bar.mx-tools .mm-tom > button,#content .cc-gv .chip.mx-tom > button{height:34px;min-width:34px;border:0;background:transparent;font-size:18px;font-weight:800;color:#6f5100}
 #content .zoom-bar.mx-tools > #musRolBtn,#content .cc-gv > .mx-rol{flex:1 1 auto;height:38px;margin:0!important;border-radius:10px!important;background:#dcefec!important;color:#1a625a!important;border:1.5px solid #b5dbd5!important;font-weight:800}
 #content .zoom-bar.mx-tools > #btPdfCifra,#content .cc-gv > .mx-pdf{flex:1 1 auto;height:38px;margin:0!important;border-radius:10px!important;background:#fbe8df!important;color:#953b1f!important;border:1.5px solid #f0c8b8!important;font-weight:800}
@@ -3846,6 +3852,9 @@ white-space:pre-wrap;font-family:inherit;font-size:14px;background:#f6faf8;borde
 .bk-bar input,.bk-cb{width:20px;height:20px;accent-color:var(--verde-med);flex:none;margin:0}
 .bk-row{position:relative}
 .bk-row>.bk-cb{margin-right:10px;align-self:center}
+.bk-wrap{display:flex;align-items:flex-start;gap:8px;min-width:0;flex:1 1 auto}
+.bk-wrap>.bk-cb{flex:none;margin-top:3px}
+.bk-wrap>:last-child{min-width:0}
 .bk-in{display:inline-flex;vertical-align:middle;margin-right:8px}
 .bk-tudo{vertical-align:middle;margin:0 6px 0 0;width:18px;height:18px;accent-color:var(--dourado)}
 .bk-flut{position:fixed;right:16px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:900;height:50px;padding:0 20px;border:0;border-radius:25px;background:#c0392b;color:#fff;font-weight:900;font-size:15px;box-shadow:0 6px 18px rgba(0,0,0,.25)}

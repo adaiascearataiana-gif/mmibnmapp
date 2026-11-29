@@ -36,8 +36,17 @@
 [data-theme=dark] .mini-btn,[data-theme=dark] .btn:not(.btn-primary):not(.btn-dark){background:#1d3a30;color:#e7f3ed}
 [data-theme=dark] .info-row,[data-theme=dark] .field label{color:#b8cfc5}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+/* Deixa o app imune ao tamanho de fonte/acessibilidade do aparelho do usuário:
+   impede que o Chrome/Android "infle" o texto de certos elementos de forma
+   desigual (o que causava textos, ícones e botões sobrepostos). */
+html{-webkit-text-size-adjust:none;-moz-text-size-adjust:none;-ms-text-size-adjust:none;text-size-adjust:none}
 html,body{height:100%}
-body{font-family:'Segoe UI',system-ui,Roboto,Arial,sans-serif;color:var(--txt);background:var(--cinza);overflow-x:hidden}
+body{font-family:'Segoe UI',system-ui,Roboto,Arial,sans-serif;color:var(--txt);background:var(--cinza);overflow-x:hidden;-webkit-text-size-adjust:none;text-size-adjust:none}
+/* Trava anti-inflação: o Chrome mobile só aplica a inflação de texto em
+   elementos sem max-height definido. Forçando um teto alto (nunca atingido em
+   uso normal) nos elementos de texto mais sensíveis, o tamanho da fonte do
+   app deixa de ser afetado pelo ajuste de fonte do sistema do aparelho. */
+p,span,b,small,label,button,a,div,li,td,th,h1,h2,h3,h4,h5,h6,input,select,textarea{max-height:999999px}
 button{font-family:inherit;cursor:pointer;border:none}
 input,select,textarea{font-family:inherit}
 a{color:var(--verde-med)}
@@ -362,9 +371,9 @@ body.ao-vivo #appShell{padding-top:var(--ibnm-vivo,34px)}
 /* nomes longos de música não estouram a linha */
 .song-row .s-nm,.song-row .s-ar{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* barra de tom e rolagem das músicas */
-.zoom-bar .mm-tom{display:inline-flex;align-items:center;gap:2px;height:34px;padding:0 4px;border:1px solid var(--dourado-esc);background:#fffbea;border-radius:8px;font-size:13px;color:var(--verde-escuro)}
-.zoom-bar .mm-tom button{border:0;background:none;min-width:30px;height:30px;font-size:17px}
-.zoom-bar .mm-tom .tom-lbl{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.zoom-bar .mm-tom{display:inline-flex;align-items:center;gap:2px;min-height:34px;height:auto;padding:4px;border:1px solid var(--dourado-esc);background:#fffbea;border-radius:8px;font-size:13px;color:var(--verde-escuro);flex-wrap:wrap;row-gap:2px}
+.zoom-bar .mm-tom button{border:0;background:none;min-width:30px;height:30px;font-size:17px;flex:none}
+.zoom-bar .mm-tom .tom-lbl{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap;row-gap:2px}
 .zoom-bar .mm-tom b{color:#8a6a00}
 .zoom-bar .mm-tom small{color:#789}
 .zoom-bar .mm-tom .tom-edit{min-width:22px;height:22px;font-size:12px;opacity:.75;vertical-align:middle;flex:none}
@@ -412,7 +421,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
    Persistencia local (localStorage). Pontos de integracao
    para Google Login / Google Drive marcados com [INTEGRACAO].
 ============================================================ */
-const VERSION = 'v1.5.1';
+const VERSION = 'v1.5.2';
 const DB_KEY = 'ibnm_mm_db_v1';
 const SES_KEY = 'ibnm_mm_sessao';
 const LOGO = document.getElementById('logoTpl').innerHTML;
@@ -2428,7 +2437,7 @@ async function salvarDriveCfg(){
   _gisTok=null; _gisExp=0; toast('Client ID salvo!'); go('admin');
 }
 /* ---------- PWA + NOTIFICACOES ---------- */
-window.APP_V='v150';
+window.APP_V='v151';
 /* Confere a versão direto na rede (sem depender do ciclo do service worker):
    se o sw.js estiver à frente do que está rodando, limpa os caches do app
    e recarrega — a página vem nova da rede e os scripts também. */

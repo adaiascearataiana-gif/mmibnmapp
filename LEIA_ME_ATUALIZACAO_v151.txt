@@ -1,0 +1,65 @@
+ATUALIZAÇÃO v151 — Ministério de Música IBNM
+==============================================
+
+Esta atualização resolve os 3 problemas de alinhamento/visual que você
+reportou pelo print do Setor Financeiro e pelo áudio de voz:
+
+1) CORRIGIDO: caixinha de seleção (☐) aparecendo "sozinha" acima do nome
+   ------------------------------------------------------------------------
+   No Setor Financeiro (e em qualquer outra lista com seleção múltipla do
+   ADM, como a lista de músicas), a caixinha quadrada de marcar/selecionar
+   podia aparecer isolada numa linha, separada do nome/descrição do item —
+   exatamente como no seu print ("☐" sozinho acima de "▲ Doação — Adaías
+   Medeiros").
+
+   Causa: a caixinha era inserida como um item avulso dentro de uma linha
+   flexível; quando o texto do item era grande (nome longo, fonte do
+   aparelho aumentada, etc.), a linha quebrava e a caixinha ficava sozinha
+   no topo. Agora a caixinha e o nome ficam sempre "grudados" no mesmo
+   bloco — se precisar quebrar linha por falta de espaço, os dois quebram
+   juntos, nunca mais um isolado do outro.
+
+2) CORRIGIDO: lápis de editar Tom (✏️) saindo da linha em algumas músicas
+   ------------------------------------------------------------------------
+   Em algumas músicas, o ícone de lápis para editar o Tom real ficava "fora
+   da linha" (pulava para baixo, longe do texto "Tom X (+N)"). Havia uma
+   regra de estilo no app já preparada pra isso, mas o código que monta esse
+   bloco não estava usando a classe certa — então a regra nunca era
+   aplicada. Agora a classe foi ligada corretamente em todos os lugares onde
+   o "Tom" aparece (na cifra, na tela de ferramentas e no cantor/harpa), e a
+   caixinha do Tom cresce em altura (em vez de cortar o conteúdo) quando o
+   texto não cabe, então o lápis sempre fica do lado do texto, nunca solto.
+
+3) NOVO: o app agora ignora o tamanho de fonte/acessibilidade do aparelho
+   ------------------------------------------------------------------------
+   Você avisou que, quando o usuário aumenta a fonte do próprio celular
+   (Configurações → Acessibilidade → Tamanho da fonte), o app "desconfigura"
+   — palavras, ícones e botões ficam sobrepostos. Isso acontece porque o
+   Chrome/navegador do Android tem um recurso de "inflar" o texto de alguns
+   elementos da tela de forma desigual, sem avisar nem mudar o layout junto.
+
+   Agora o app:
+     • avisa o navegador para não aplicar esse ajuste automático de texto
+       (text-size-adjust) em nenhuma tela do app;
+     • trava esse comportamento de "inflar texto" também nos elementos
+       individuais (textos, botões, títulos, campos) que mais sofriam com
+       isso.
+
+   Resultado esperado: a fonte do app passa a depender só do que o próprio
+   app define, e não mais do tamanho de fonte configurado no aparelho do
+   usuário — então não deve mais sobrepor textos/ícones/botões nessa
+   situação. Se mesmo assim algum usuário específico continuar vendo
+   sobreposição em alguma tela, peça pra ele mandar o print e me diga qual
+   tela era, porque esse tipo de ajuste às vezes precisa de um retoque fino
+   tela por tela.
+
+COMO INSTALAR (Termux)
+------------------------
+cd ~/mmibnmapp
+unzip -o ~/storage/downloads/mmibnmapp_atualizacao_v151.zip
+git add -A
+git commit -m "v151: corrige caixinha de selecao fora da linha, lapis do Tom fora da linha, e trava tamanho de fonte do app contra config. do aparelho"
+git push
+
+Depois: feche o app e abra de novo (ou recarregue puxando a tela) para o
+celular baixar a versão nova em vez da antiga guardada em cache.

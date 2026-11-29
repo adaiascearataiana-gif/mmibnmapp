@@ -180,7 +180,7 @@ function aplicaTomNaTela(id){
   try{ if(window.__marcarAcordes) window.__marcarAcordes(alvo); }catch(_){}
   scrollTo(0,y); requestAnimationFrame(()=>{ alvo.style.minHeight=''; scrollTo(0,y); });
   const tom=nomeTom(id); const doCulto=!Object.prototype.hasOwnProperty.call(trMus(),id) && st!==0;
-  const lb=document.querySelector('.mm-tom > span'); if(lb) lb.innerHTML='Tom <b>'+(tom||'—')+'</b>'+(st?' <small>('+(st>0?'+':'')+st+')</small>':'')+(doCulto?'<span class="tom-culto">culto</span>':'')+((window.ehAdmin&&ehAdmin())?' <button type="button" class="tom-edit" title="Editar o tom real da música" onclick="editarTomMusica(\''+id+'\')">✏️</button>':'');
+  const lb=document.querySelector('.mm-tom > .tom-lbl')||document.querySelector('.mm-tom > span'); if(lb) lb.innerHTML='Tom <b>'+(tom||'—')+'</b>'+(st?' <small>('+(st>0?'+':'')+st+')</small>':'')+(doCulto?'<span class="tom-culto">culto</span>':'')+((window.ehAdmin&&ehAdmin())?' <button type="button" class="tom-edit" title="Editar o tom real da música" onclick="editarTomMusica(\''+id+'\')">✏️</button>':'');
   const zb=document.querySelector('#content .zoom-bar'); let rs=zb&&zb.querySelector('.rst');
   if(st && !rs && zb){ const mt=zb.querySelector('.mm-tom'); if(mt) mt.insertAdjacentHTML('afterend','<button type="button" class="rst" onclick="musTomOriginal(\''+id+'\')">Tom original</button>'); }
   if(!st && rs) rs.remove();
@@ -236,7 +236,7 @@ function posMusica(){
   let h='';
   if(ehCifra){
     const tom=nomeTom(m.id);
-    h+='<span class="mm-tom"><button type="button" onclick="musTransp(\''+m.id+'\',-1)" aria-label="Baixar meio tom">−</button><span>Tom <b>'+(tom||'—')+'</b>'+(st?' <small>('+(st>0?'+':'')+st+')</small>':'')+(doCulto?'<span class="tom-culto">culto</span>':'')+((window.ehAdmin&&ehAdmin())?' <button type="button" class="tom-edit" title="Editar o tom real da música" onclick="editarTomMusica(\''+m.id+'\')">✏️</button>':'')+'</span><button type="button" onclick="musTransp(\''+m.id+'\',1)" aria-label="Subir meio tom">+</button></span>';
+    h+='<span class="mm-tom"><button type="button" onclick="musTransp(\''+m.id+'\',-1)" aria-label="Baixar meio tom">−</button><span class="tom-lbl">Tom <b>'+(tom||'—')+'</b>'+(st?' <small>('+(st>0?'+':'')+st+')</small>':'')+(doCulto?'<span class="tom-culto">culto</span>':'')+((window.ehAdmin&&ehAdmin())?' <button type="button" class="tom-edit" title="Editar o tom real da música" onclick="editarTomMusica(\''+m.id+'\')">✏️</button>':'')+'</span><button type="button" onclick="musTransp(\''+m.id+'\',1)" aria-label="Subir meio tom">+</button></span>';
     if(st) h+='<button type="button" class="rst" onclick="musTomOriginal(\''+m.id+'\')">Tom original</button>';
   }
   h+='<button type="button" id="musRolBtn" class="mm-rol" onclick="musRolagem()">'+(rolOn?'⏸ Pausar':'▶ Rolagem')+'</button>';
