@@ -3,8 +3,8 @@
    • Menu → 📖 Bíblia: leitura completa (livro, capítulo, busca,
      tamanho da letra, copiar/compartilhar). O texto (biblia-texto.js)
      só é baixado na 1ª vez que abre e depois fica no aparelho.
-   • Versículo do momento: manhã (5h–11h59), tarde (12h–17h59) e
-     noite (18h–23h59) — o mesmo para todo o ministério naquele período.
+   • Versículo do momento: manhã (0h–11h59), tarde (12h–17h59) e
+     noite (18h–23h59), seguindo o relógio do app (o mesmo da saudação) — o mesmo para todo o ministério naquele período.
      Aparece numa janela ao abrir o app; com o app em segundo plano,
      chega como notificação. Sem genealogias nem listas de nomes.
    Texto: Bíblia Livre — CC BY 3.0 BR (bibliaportugues.com)
@@ -28,7 +28,7 @@ const urlVer=(V,b,c,v)=>'https://www.bible.com/pt/bible/'+V.id+'/'+USFM[b]+'.'+c
 function abreVer(b,c,v){ const V=versao(); if(!V.id) return false; window.open(urlVer(V,b,c,v),'_blank','noopener'); return true; }
 
 /* ---------- versículo do período ---------- */
-const PER = [ {k:'manha',nm:'da manhã',ic:'☀️',ini:5,fim:12}, {k:'tarde',nm:'da tarde',ic:'🌤️',ini:12,fim:18}, {k:'noite',nm:'da noite',ic:'🌙',ini:18,fim:24} ];
+const PER = [ {k:'manha',nm:'da manhã',ic:'☀️',ini:0,fim:12}, {k:'tarde',nm:'da tarde',ic:'🌤️',ini:12,fim:18}, {k:'noite',nm:'da noite',ic:'🌙',ini:18,fim:24} ];
 function periodo(d){ d=d||new Date(); const h=d.getHours(); for(let i=0;i<PER.length;i++) if(h>=PER[i].ini && h<PER[i].fim) return i; return -1; }
 const gcd=(a,b)=>b?gcd(b,a%b):a;
 const PASSO=(()=>{ const n=VS.length; for(let p=409;;p++) if(gcd(p,n)===1) return p; })();
@@ -86,7 +86,7 @@ async function verifica(){
   _verif=true;
   try{
     const v=versoDe(d,p);
-    if(document.visibilityState==='hidden'){ if(LS.g('ibnm_vers_not')!==k && await notifica(v,p)) LS.s('ibnm_vers_not',k); }
+    if(document.visibilityState==='hidden'){ if(d.getHours()<6) return; /* de madrugada não toca notificação; o versículo da manhã aparece ao abrir o app ou às 6h */ if(LS.g('ibnm_vers_not')!==k && await notifica(v,p)) LS.s('ibnm_vers_not',k); }
     else if(podeMostrar()){ LS.s('ibnm_vers_vis',k); popup(v,p); }
   } finally { _verif=false; }
 }
