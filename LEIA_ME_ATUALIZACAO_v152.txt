@@ -1,12 +1,14 @@
 ATUALIZAÇÃO v152 — Ministério de Música IBNM
 ==============================================
 
-Esta atualização traz três coisas:
+Esta atualização traz quatro coisas:
   1) a correção do app demorando pra abrir / voltar de outro app;
   2) agora dá pra marcar quem vai cantar (Principal, Back 1, Back 2) numa
      música SEM precisar de áudio nenhum;
   3) correções nas notificações: ícone do app, e orientação sobre o nome
-     aparecendo errado ("nome do site" em vez de "MM IBNM").
+     aparecendo errado ("nome do site" em vez de "MM IBNM");
+  4) TRAVA definitiva no lápis ✏️ de editar o Tom, que ainda saía da linha
+     em algumas músicas mesmo depois da correção anterior.
 
 1) CORRIGIDO: app demorando pra abrir / pra voltar de outro app
    ------------------------------------------------------------------
@@ -120,12 +122,32 @@ Pra garantir que está instalado assim:
 Depois de reinstalar desse jeito, as notificações devem vir com "MM IBNM"
 e o ícone/imagem corretos, iguais ao exemplo que você mandou.
 
+4) TRAVA definitiva no lápis ✏️ do Tom (não quebra mais a linha)
+   -----------------------------------------------------------------
+Na correção anterior, eu tinha deixado a caixinha do Tom "quebrar linha"
+quando o conteúdo não cabia (pra não cortar nada) — só que isso teve um
+efeito colateral ruim: em telas com fonte maior, os itens dentro da
+caixinha (o botão −, o texto "Tom X", e o lápis ✏️) podiam se reorganizar
+de um jeito estranho, com o "+" pulando pra uma linha debaixo e o lápis
+ficando solto pra fora da caixinha, do jeito que você mostrou no print.
+
+Agora troquei pra uma trava de verdade: a caixinha do Tom NUNCA deixa o
+conteúdo quebrar linha, e os botões (−, + e o lápis ✏️) têm tamanho FIXO —
+eles nunca se movem, nunca somem e nunca saem do lugar, não importa o
+tamanho de fonte do aparelho. Se um dia o nome do tom for exageradamente
+grande (coisa que não deve acontecer na prática, já que é sempre algo
+curto tipo "Bb" ou "F#m"), só o textinho do tom é que encolhe com "...",
+nunca os botões.
+
+Apliquei essa mesma trava nos 3 lugares onde essa caixinha aparece: na
+Cifra, na aba Ferramentas, e no Cantor Cristão/Harpa Cristã.
+
 COMO INSTALAR (Termux)
 ------------------------
 cd ~/mmibnmapp
 unzip -o ~/storage/downloads/mmibnmapp_atualizacao_v152.zip
 git add -A
-git commit -m "v152: corrige lentidao ao abrir/voltar ao app + permite marcar quem vai cantar sem precisar de audio + corrige icone das notificacoes"
+git commit -m "v152: corrige lentidao + marcar cantor sem audio + icone das notificacoes + trava definitiva no lapis do Tom"
 git push
 
 Depois: feche o app completamente e abra de novo (ou recarregue puxando a

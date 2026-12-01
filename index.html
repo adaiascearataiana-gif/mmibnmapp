@@ -371,11 +371,16 @@ body.ao-vivo #appShell{padding-top:var(--ibnm-vivo,34px)}
 /* nomes longos de música não estouram a linha */
 .song-row .s-nm,.song-row .s-ar{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* barra de tom e rolagem das músicas */
-.zoom-bar .mm-tom{display:inline-flex;align-items:center;gap:2px;min-height:34px;height:auto;padding:4px;border:1px solid var(--dourado-esc);background:#fffbea;border-radius:8px;font-size:13px;color:var(--verde-escuro);flex-wrap:wrap;row-gap:2px}
+/* TRAVADO: esta caixa NUNCA deixa o conteúdo quebrar linha nem vazar pra
+   fora — não importa o tamanho de fonte do aparelho. Os botões (-, + e o
+   lápis ✏️) têm tamanho fixo (flex:none) e ficam sempre no lugar; só o
+   texto do Tom (que é bem curto: "Tom Bb") encolhe com "..." no
+   improvável caso de não caber — ele nunca empurra o lápis pra fora. */
+.zoom-bar .mm-tom{display:flex;flex-wrap:nowrap;align-items:center;gap:2px;height:34px;padding:0 4px;border:1px solid var(--dourado-esc);background:#fffbea;border-radius:8px;font-size:13px;color:var(--verde-escuro);overflow:hidden;max-width:100%}
 .zoom-bar .mm-tom button{border:0;background:none;min-width:30px;height:30px;font-size:17px;flex:none}
-.zoom-bar .mm-tom .tom-lbl{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap;row-gap:2px}
-.zoom-bar .mm-tom b{color:#8a6a00}
-.zoom-bar .mm-tom small{color:#789}
+.zoom-bar .mm-tom .tom-lbl{display:flex;flex-wrap:nowrap;align-items:center;gap:4px;flex:1 1 auto;min-width:0;overflow:hidden;white-space:nowrap}
+.zoom-bar .mm-tom b{color:#8a6a00;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1 1 auto}
+.zoom-bar .mm-tom small,.zoom-bar .mm-tom .tom-culto{color:#789;flex:none;white-space:nowrap}
 .zoom-bar .mm-tom .tom-edit{min-width:22px;height:22px;font-size:12px;opacity:.75;vertical-align:middle;flex:none}
 .zoom-bar .mm-tom .tom-edit:hover{opacity:1}
 .zoom-bar .mm-rol{background:var(--verde-med)!important;color:#fff!important;border-color:var(--verde-med)!important;font-size:13px!important}

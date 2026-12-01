@@ -1715,7 +1715,7 @@ addEventListener('resize',()=>{ document.querySelectorAll('#content .mx-acoes,#c
 #content .zoom-bar.mx-tools .zh{display:none}
 #content .zoom-bar.mx-tools > button{margin:0!important;min-width:40px;height:38px;padding:0 10px;border-radius:10px;font-weight:800;font-size:14px;border:1.5px solid #cfdcec;background:#e6eef8;color:#2a4769;flex:0 0 auto}
 #content .zoom-bar.mx-tools > button.rst{background:#eef0f3;color:#46505b;border-color:#dde1e6}
-#content .zoom-bar.mx-tools .mm-tom,#content .cc-gv .chip.mx-tom{margin:0;min-height:38px;height:auto;background:#fdf2cf!important;border:1.5px solid #efd88d!important;border-radius:10px;display:inline-flex;align-items:center;justify-content:space-between;flex:1 1 150px;min-width:0;color:#6f5100;flex-wrap:wrap;row-gap:2px}
+#content .zoom-bar.mx-tools .mm-tom,#content .cc-gv .chip.mx-tom{margin:0;height:38px;background:#fdf2cf!important;border:1.5px solid #efd88d!important;border-radius:10px;display:flex;flex-wrap:nowrap;align-items:center;justify-content:space-between;flex:1 1 150px;min-width:0;color:#6f5100;overflow:hidden}
 #content .zoom-bar.mx-tools .mm-tom > button,#content .cc-gv .chip.mx-tom > button{height:34px;min-width:34px;border:0;background:transparent;font-size:18px;font-weight:800;color:#6f5100}
 #content .zoom-bar.mx-tools > #musRolBtn,#content .cc-gv > .mx-rol{flex:1 1 auto;height:38px;margin:0!important;border-radius:10px!important;background:#dcefec!important;color:#1a625a!important;border:1.5px solid #b5dbd5!important;font-weight:800}
 #content .zoom-bar.mx-tools > #btPdfCifra,#content .cc-gv > .mx-pdf{flex:1 1 auto;height:38px;margin:0!important;border-radius:10px!important;background:#fbe8df!important;color:#953b1f!important;border:1.5px solid #f0c8b8!important;font-weight:800}

@@ -53,9 +53,9 @@ const clean = l => strip(l).replace(/(\S)\s*-\s+(?=\S)/g,'$1').replace(/(\S)\s+-
 .cc-tools .tog.cc-part{margin:0;position:static;height:38px;box-sizing:border-box;white-space:nowrap}
 .cc-tools .tog.cc-edit[aria-pressed="true"]{background:var(--dourado);border-color:var(--dourado-esc);color:var(--verde-escuro)}
 .cc-tools .cc-yt-chip{border-color:#c0392b;color:#c0392b;background:#fdf1ef}
-.cc-tools .chip{display:inline-flex;align-items:center;gap:2px;min-height:38px;height:auto;padding:4px 6px;border:1px solid var(--dourado-esc);background:#fffbea;border-radius:10px;flex-wrap:wrap;row-gap:2px}
-.cc-tools .chip button{border:none;background:none;font-size:19px;font-weight:800;color:var(--verde-escuro);cursor:pointer;padding:2px 9px}
-.cc-tools .chip .lbl{font-size:13px;color:#556}
+.cc-tools .chip{display:flex;flex-wrap:nowrap;align-items:center;gap:2px;height:38px;padding:0 6px;border:1px solid var(--dourado-esc);background:#fffbea;border-radius:10px;overflow:hidden;max-width:100%}
+.cc-tools .chip button{border:none;background:none;font-size:19px;font-weight:800;color:var(--verde-escuro);cursor:pointer;padding:2px 9px;flex:none}
+.cc-tools .chip .lbl{font-size:13px;color:#556;flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cc-tools .chip .lbl b{color:var(--verde-escuro)}
 .cc-hint{background:#fffbea;border:1px dashed var(--dourado-esc);border-radius:10px;padding:11px 13px;font-size:12.5px;color:#7a5c00;line-height:1.55;margin:4px 0 10px}
 .cc-song{background:#fff;border:1px solid #eef0f3;border-radius:14px;padding:16px 16px 20px;box-shadow:0 1px 5px rgba(0,0,0,.05);font-family:'Trebuchet MS','Segoe UI',system-ui,sans-serif;font-size:var(--cc-fs,19px);line-height:1.35}
