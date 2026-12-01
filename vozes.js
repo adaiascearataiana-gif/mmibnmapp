@@ -1,9 +1,13 @@
 /* ============================================================
-   MM IBNM — Áudios por voz (v1.1.0 · vários cantores por áudio)
+   MM IBNM — Áudios por voz (v1.2.0 · vários cantores por áudio,
+   nome sem áudio)
    Na aba Áudio de cada música (ADM): PRINCIPAL, BACK 1 e BACK 2.
    Cada um: gravar / enviar arquivo / colar link, marcar o cantor
    (quem tem voz no cadastro, com prévia ao digitar) e 💾 Salvar.
    Quem for marcado recebe notificação.
+   Também é possível só marcar quem vai cantar (ex.: a Principal),
+   sem precisar gravar/enviar nenhum áudio — útil pra já deixar
+   combinado quem vai cantar antes de ter um áudio pronto.
 ============================================================ */
 (function(){
 'use strict';
@@ -31,13 +35,14 @@ function cantores(q){
 const audioDo = (m,slot) => (m.audios||[]).find(a=>a.slot===slot) || null;
 function cartao(m){
   MID=m.id;
-  return '<div class="card vz-card"><h3>🎧 Áudios por voz <span class="admin-tag">ADM</span></h3><p class="vz-p">Grave ou envie o áudio de cada voz, marque quem canta e toque em <b>Salvar</b>. A pessoa marcada recebe uma notificação.</p>'+
+  return '<div class="card vz-card"><h3>🎧 Áudios por voz <span class="admin-tag">ADM</span></h3><p class="vz-p">Grave ou envie o áudio de cada voz, marque quem canta e toque em <b>Salvar</b>. A pessoa marcada recebe uma notificação. Dá pra marcar só o nome de quem vai cantar, sem precisar de áudio.</p>'+
     SLOTS.map(([k,t])=>slotHTML(m,k,t)).join('')+'</div>';
 }
 function slotHTML(m,k,t){
-  const a=audioDo(m,k); const p=PEND[k]||{};
-  return '<div class="vz-slot" id="vz_'+k+'"><div class="vz-h"><b>'+t+'</b>'+(a&&a.url?'<span class="vz-ok">✔ tem áudio</span>':'<span class="vz-no">sem áudio</span>')+'</div>'+
-    (a&&a.url?'<div class="vz-atual"><audio controls preload="none" src="'+e(a.url)+'"></audio><button class="vz-del" onclick="vzRemover(\''+k+'\')" aria-label="Remover áudio">🗑️</button></div><button class="vz-bpm" onclick="vzBpm(\''+k+'\')">📈 Detectar BPM, compasso e tom deste áudio</button>':'')+
+  const a=audioDo(m,k); const p=PEND[k]||{}; const soNome=!!(a && !a.url && idsPend(m,k).length);
+  return '<div class="vz-slot" id="vz_'+k+'"><div class="vz-h"><b>'+t+'</b>'+(a&&a.url?'<span class="vz-ok">✔ tem áudio</span>':soNome?'<span class="vz-ok vz-ok-nome">👤 só o nome</span>':'<span class="vz-no">sem áudio</span>')+'</div>'+
+    (a&&a.url?'<div class="vz-atual"><audio controls preload="none" src="'+e(a.url)+'"></audio><button class="vz-del" onclick="vzRemover(\''+k+'\')" aria-label="Remover áudio">🗑️</button></div><button class="vz-bpm" onclick="vzBpm(\''+k+'\')">📈 Detectar BPM, compasso e tom deste áudio</button>':
+     soNome?'<div class="vz-atual"><span class="vz-so-nome-txt">👤 Só o nome está salvo (sem áudio ainda)</span><button class="vz-del" onclick="vzRemover(\''+k+'\')" aria-label="Remover marcação">🗑️</button></div>':'')+
     '<div class="vz-acts"><button class="vz-b rec" id="vzRec_'+k+'" onclick="vzGravar(\''+k+'\')">🎙️ '+(a&&a.url?'Regravar':'Gravar')+'</button>'+
       '<button class="vz-b" onclick="vzArquivo(\''+k+'\')">📁 Enviar arquivo</button><input type="file" id="vzArq_'+k+'" hidden accept="audio/*,.mp3,.m4a,.wav,.ogg,.aac" onchange="vzArquivoEscolhido(\''+k+'\',this)">'+
       '<button class="vz-b" onclick="vzLink(\''+k+'\')">🔗 Link</button></div>'+
@@ -124,7 +129,9 @@ window.vzSalvar=async function(k){
   if(inp && inp.value.trim()) return toast('Toque no nome na lista para adicionar (só quem tem voz no cadastro).');
   const ids=idsPend(m,k); const pessoas=ids.map(id=>({id,nome:nomeDe(m,k,id)})); const u=pessoas.length? usu(pessoas[0].id)||pessoas[0] : null;
   const nomesTxt=pessoas.map(x=>x.nome).join(', ');
-  if(!atual && !p.blob && !p.url) return toast('Grave, envie ou cole o link do áudio de '+NOME_SLOT[k]+' antes de salvar.');
+  /* pode salvar só o nome de quem vai cantar, sem áudio nenhum — só bloqueia
+     se não tiver NEM áudio NEM ninguém marcado (não teria o que salvar) */
+  if(!atual && !p.blob && !p.url && !ids.length) return toast('Grave, envie o áudio, ou marque quem vai cantar '+NOME_SLOT[k]+', antes de salvar.');
   const bt=document.querySelector('#vz_'+k+' .vz-salvar'); if(bt){ bt.disabled=true; bt.textContent='Salvando…'; }
   try{
     let url=atual? atual.url : '', drive=atual? atual.drive : '';
@@ -144,7 +151,10 @@ window.vzSalvar=async function(k){
     /* avisa quem foi marcado (se mudou ou se o áudio é novo) */
     const eu=(typeof usuarioAtual==='function'&&usuarioAtual())||{};
     const avisar=pessoas.map(x=>usu(x.id)).filter(x=>x && x.email && x.email!==eu.email && (!antes.includes(x.id) || p.blob || p.url));
-    avisar.forEach(x=>{ try{ notificar(x.email,'🎤','Você foi marcado(a) em um áudio','"'+m.titulo+'" — voz '+NOME_SLOT[k].toUpperCase()+'. Toque para ouvir e ensaiar.',{link:'musaudio:'+m.id}); }catch(_){} });
+    const temAudioAgora=!!url;
+    avisar.forEach(x=>{ try{ notificar(x.email,'🎤',temAudioAgora?'Você foi marcado(a) em um áudio':'Você foi marcado(a) para cantar',
+      temAudioAgora?('"'+m.titulo+'" — voz '+NOME_SLOT[k].toUpperCase()+'. Toque para ouvir e ensaiar.'):('"'+m.titulo+'" — voz '+NOME_SLOT[k].toUpperCase()+'. Ainda sem áudio; fique de olho que ele pode chegar depois.'),
+      {link:'musaudio:'+m.id}); }catch(_){} });
     toast(NOME_SLOT[k]+' salvo.'+(avisar.length? ' '+avisar.map(x=>x.nome.split(' ')[0]).join(', ')+(avisar.length>1?' foram avisados(as)':' foi avisado(a)')+'. 🔔' : ''));
     redesenha();
   }catch(err){ toast('Não foi possível salvar: '+(err.message||err)); if(bt){ bt.disabled=false; bt.textContent='💾 Salvar '+NOME_SLOT[k]; } }
@@ -154,9 +164,10 @@ window.vzBpm=function(k){ const m=(DB.musicas||[]).find(x=>x.id===MID); const a=
   cpsDoAudio(a.url,a.drive||'',m.titulo,a.nome||NOME_SLOT[k]); };
 window.vzRemover=async function(k){
   const m=(DB.musicas||[]).find(x=>x.id===MID); if(!m) return; const a=audioDo(m,k); if(!a) return;
-  if(!confirm('Remover o áudio de '+NOME_SLOT[k]+'?')) return;
+  const temAudio=!!a.url;
+  if(!confirm(temAudio?'Remover o áudio de '+NOME_SLOT[k]+'?':'Remover a marcação de quem vai cantar '+NOME_SLOT[k]+'?')) return;
   m.audios=(m.audios||[]).filter(x=>x.slot!==k);
-  if(await gravaLista(m)){ try{ if(a.drive && window.__drive && window.__drive.conectado() && typeof _gisTok!=='undefined') fetch('https://www.googleapis.com/drive/v3/files/'+a.drive,{method:'DELETE',headers:{Authorization:'Bearer '+_gisTok}}); }catch(_){} toast('Áudio removido.'); redesenha(); }
+  if(await gravaLista(m)){ try{ if(a.drive && window.__drive && window.__drive.conectado() && typeof _gisTok!=='undefined') fetch('https://www.googleapis.com/drive/v3/files/'+a.drive,{method:'DELETE',headers:{Authorization:'Bearer '+_gisTok}}); }catch(_){} toast(temAudio?'Áudio removido.':'Marcação removida.'); redesenha(); }
 };
 
 /* ---------- na aba Áudio ---------- */
@@ -177,9 +188,11 @@ const st=document.createElement('style'); st.textContent=`
 .vz-h{display:flex;align-items:center;gap:8px;margin-bottom:8px}
 .vz-h b{font-size:15px;color:var(--verde-escuro);flex:1}
 .vz-ok{font-size:11px;font-weight:800;color:#1c6b47;background:#e1f4ea;border-radius:10px;padding:2px 8px}
+.vz-ok-nome{color:#8a6a00;background:#fdf2cf}
 .vz-no{font-size:11px;font-weight:800;color:#8a9;background:#eef1ef;border-radius:10px;padding:2px 8px}
 .vz-atual{display:flex;gap:6px;align-items:center;margin-bottom:8px}
 .vz-atual audio{flex:1;min-width:0;height:40px}
+.vz-so-nome-txt{flex:1;min-width:0;font-size:12.5px;font-weight:700;color:#8a6a00;background:#fdf8e8;border:1px solid #f0d97a;border-radius:10px;padding:8px 10px}
 .vz-del{border:1px solid #efc2ba;background:#fff5f3;border-radius:10px;width:42px;height:40px}
 .vz-acts{display:flex;gap:6px;flex-wrap:wrap}
 .vz-b{flex:1;min-width:96px;height:42px;border-radius:12px;border:1px solid var(--verde-med);background:#fff;color:var(--verde-escuro);font-weight:800;font-size:13px}

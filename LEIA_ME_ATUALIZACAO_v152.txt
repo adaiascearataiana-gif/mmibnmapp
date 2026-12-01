@@ -1,0 +1,136 @@
+ATUALIZAÇÃO v152 — Ministério de Música IBNM
+==============================================
+
+Esta atualização traz três coisas:
+  1) a correção do app demorando pra abrir / voltar de outro app;
+  2) agora dá pra marcar quem vai cantar (Principal, Back 1, Back 2) numa
+     música SEM precisar de áudio nenhum;
+  3) correções nas notificações: ícone do app, e orientação sobre o nome
+     aparecendo errado ("nome do site" em vez de "MM IBNM").
+
+1) CORRIGIDO: app demorando pra abrir / pra voltar de outro app
+   ------------------------------------------------------------------
+
+O QUE ERA (causa raiz encontrada no código)
+----------------------------------------------
+O app usa um "Service Worker" (o mecanismo que guarda uma cópia local dos
+arquivos no celular, pra funcionar rápido e até offline). Só que a regra que
+guiava esse mecanismo estava assim:
+
+  "Sempre que abrir qualquer tela do app, baixe TODOS os arquivos de novo
+  direto da internet — só use a cópia guardada no celular se a internet
+  demorar mais de 5 segundos."
+
+Na prática, isso significava que TODA VEZ que você abria o app — seja a
+primeira vez do dia, seja voltando de outro aplicativo — o celular tentava
+baixar de novo cerca de 3 MB de código (a lista de hinos, harpa, ferramentas
+etc.) antes de deixar a tela pronta pra usar. Em uma rede de celular mais
+fraca ou instável, isso trava a abertura por vários segundos toda vez —
+mesmo que nada tivesse mudado desde a última vez.
+
+O QUE FOI CORRIGIDO
+----------------------
+Agora a regra é: a cópia já guardada no celular responde IMEDIATAMENTE (o
+app abre na hora, sem esperar rede nenhuma), e por trás dos panos ele busca
+a versão mais nova do servidor só pra deixar pronta pra PRÓXIMA vez. Ou
+seja, você nunca mais espera o download — o app sempre abre com o que já
+está salvo, e vai se atualizando sozinho em segundo plano.
+
+Isso é seguro porque o app já tem (desde versões anteriores) um verificador
+de versão que roda sempre que você abre/volta ao app: se detectar que saiu
+uma atualização nova, ele AVISA e recarrega sozinho. Então ninguém fica
+"preso" numa versão velha — só que agora a espera de rede não acontece mais
+na hora de abrir.
+
+RESULTADO ESPERADO
+---------------------
+  • Abrir o app (depois da primeira vez) deve ficar bem mais rápido.
+  • Voltar de outro aplicativo (WhatsApp, Instagram etc.) para o app deve
+    ser praticamente instantâneo agora, em vez de ficar com a telinha de
+    carregando por vários segundos.
+  • A PRIMEIRA abertura de todas (quando o celular ainda não tem nada
+    guardado) continua precisando baixar os arquivos uma vez — isso é
+    inevitável, mas só acontece uma vez.
+
+Se depois de instalar ainda sentir lentidão na abertura do dia a dia, me
+avise com detalhes (tipo de internet, se é sempre ou só às vezes) que eu
+investigo mais a fundo — pode ter mais uma camada pra otimizar (reduzir o
+tamanho de alguns arquivos grandes, por exemplo).
+
+2) NOVO: marcar quem vai cantar sem precisar de áudio
+   ----------------------------------------------------
+Na aba Áudio de cada música (tela que o ADM usa pra gravar/enviar áudio de
+PRINCIPAL, BACK 1 e BACK 2), agora dá pra marcar o nome de quem vai cantar
+cada voz SEM precisar gravar, enviar arquivo ou colar link nenhum — útil pra
+já deixar combinado quem vai cantar antes de ter um áudio pronto.
+
+Como usar: na aba Áudio da música, em "Quem canta", digite e escolha o nome
+da pessoa (só aparece quem tem voz cadastrada) e toque em 💾 Salvar — mesmo
+sem ter gravado/enviado áudio nenhum, agora ele salva. A pessoa marcada
+recebe uma notificação avisando que foi escalada pra cantar aquela voz.
+
+Quando só o nome está salvo (sem áudio), a voz mostra um selo "👤 só o
+nome" em vez de "✔ tem áudio" ou "sem áudio" — e dá pra tirar essa marcação
+a qualquer momento com o 🗑️. Quando o áudio chegar depois, é só gravar/
+enviar/colar o link normalmente e salvar de novo, que o nome já marcado
+continua lá.
+
+3) NOTIFICAÇÕES: ícone do app em todas, e o motivo do "nome do site"
+   -------------------------------------------------------------------
+Encontrei e corrigi dois bugs reais no código das notificações:
+
+  a) O lembrete do "Versículo da manhã/tarde/noite" tentava avisar o
+     Service Worker pra mostrar a notificação, mas o Service Worker não
+     tinha ninguém "escutando" esse aviso — ou seja, na maioria das vezes
+     esse lembrete específico simplesmente não tinha como aparecer
+     corretamente com o ícone certo. Corrigido: agora o Service Worker
+     escuta esse aviso e mostra a notificação do mesmo jeito confiável que
+     as outras (escala, áudio, avisos do ADM etc.).
+
+  b) Agora TODA notificação do app (seja Web Push de verdade com o app
+     fechado, seja um aviso enquanto o app está só em segundo plano) passa
+     pela mesma função, que sempre fixa: o ícone do app, o selinho da barra
+     de status, e agora também uma IMAGEM de fundo (parecida com a que você
+     mandou de exemplo) — usando sempre o endereço completo e correto do
+     arquivo, pra nunca cair no ícone genérico de sino que o Android mostra
+     quando a imagem não carrega.
+
+SOBRE o nome aparecendo como o endereço do site (em vez de "MM IBNM")
+-------------------------------------------------------------------------
+Essa parte específica não é um bug que dá pra corrigir só no código — é
+assim que o Android/Chrome funciona: enquanto o app for aberto como um
+SITE comum (pela barra de endereço, um atalho comum, ou uma aba do
+Chrome), toda notificação dele mostra o endereço do site embaixo, como
+forma de identificar "de onde" veio o aviso — isso é uma proteção do
+próprio Android, não uma falha do app.
+
+Quando o app é de fato INSTALADO como aplicativo (não só "favoritado"),
+o Android passa a tratar as notificações como vindas de um app de verdade
+e mostra o NOME do app ("MM IBNM") e o ícone certo, sem o endereço do
+site — exatamente como no exemplo que você mandou.
+
+Pra garantir que está instalado assim:
+  1. Abra o app → menu ☰ → "📲 Instalar o app".
+  2. Confirme a instalação quando o Android perguntar.
+  3. Se ele já estava "instalado" antes de um jeito errado (ex.: só um
+     atalho salvo), o ideal é REMOVER o ícone atual da tela inicial e
+     instalar de novo pelo passo 1, pra garantir que o Android reconheça
+     certinho como app.
+
+Depois de reinstalar desse jeito, as notificações devem vir com "MM IBNM"
+e o ícone/imagem corretos, iguais ao exemplo que você mandou.
+
+COMO INSTALAR (Termux)
+------------------------
+cd ~/mmibnmapp
+unzip -o ~/storage/downloads/mmibnmapp_atualizacao_v152.zip
+git add -A
+git commit -m "v152: corrige lentidao ao abrir/voltar ao app + permite marcar quem vai cantar sem precisar de audio + corrige icone das notificacoes"
+git push
+
+Depois: feche o app completamente e abra de novo (ou recarregue puxando a
+tela) para o celular instalar o Service Worker novo.
+
+IMPORTANTE: por ser mudança no Service Worker, pode ser que o celular
+precise ser aberto e fechado DUAS vezes seguidas para o efeito completo
+aparecer (a primeira vez instala o SW novo; a segunda já usa ele).
