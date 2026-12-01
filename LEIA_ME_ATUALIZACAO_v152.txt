@@ -1,14 +1,18 @@
 ATUALIZAÇÃO v152 — Ministério de Música IBNM
 ==============================================
 
-Esta atualização traz quatro coisas:
+Esta atualização traz seis coisas:
   1) a correção do app demorando pra abrir / voltar de outro app;
   2) agora dá pra marcar quem vai cantar (Principal, Back 1, Back 2) numa
      música SEM precisar de áudio nenhum;
   3) correções nas notificações: ícone do app, e orientação sobre o nome
      aparecendo errado ("nome do site" em vez de "MM IBNM");
   4) TRAVA definitiva no lápis ✏️ de editar o Tom, que ainda saía da linha
-     em algumas músicas mesmo depois da correção anterior.
+     em algumas músicas mesmo depois da correção anterior;
+  5) CORRIGIDO: o player da música não mostra mais vozes sem áudio;
+  6) CORRIGIDO: a imagem do pôr do sol nas notificações agora só aparece
+     no Versículo — escala, financeiro e avisos voltam a usar só o ícone
+     normal do app.
 
 1) CORRIGIDO: app demorando pra abrir / pra voltar de outro app
    ------------------------------------------------------------------
@@ -142,12 +146,63 @@ nunca os botões.
 Apliquei essa mesma trava nos 3 lugares onde essa caixinha aparece: na
 Cifra, na aba Ferramentas, e no Cantor Cristão/Harpa Cristã.
 
+5) CORRIGIDO: o player da música não mostra mais vozes sem áudio
+   -----------------------------------------------------------------
+Desde que ficou possível marcar quem vai cantar uma voz (Principal, Back 1,
+Back 2) SEM precisar ter áudio nenhum (item 2 acima), apareceu um bug na
+tela do player (a aba 🎧 Áudio que todo mundo vê, não só o ADM): mesmo que
+só o Back 1 e o Back 2 tivessem áudio de verdade, o botão do Principal
+aparecia do mesmo jeito — e, pior, às vezes um dos áudios disponíveis
+acabava tocando "no lugar" da voz que não tinha nada gravado, como se
+fosse o áudio dela.
+
+O QUE ERA (causa raiz encontrada no código)
+----------------------------------------------
+A função que monta essa tela (renderPlayer) pegava TODA a lista de vozes
+da música — tendo áudio salvo ou não — e criava um botão pra cada uma.
+Antes da novidade do item 2, toda voz na lista tinha áudio garantido, então
+isso nunca tinha dado problema. Com a possibilidade de marcar um nome sem
+áudio, a lista passou a ter "espaços reservados" (só nome, sem arquivo) —
+e o player não sabia diferenciar isso de um áudio de verdade.
+
+O QUE FOI CORRIGIDO
+----------------------
+Agora o player SÓ considera, pra montar os botões e tocar automaticamente,
+as vozes que realmente têm um arquivo de áudio salvo. Quem só tem o nome
+marcado (sem áudio ainda) fica de fora da tela do player por completo —
+nada de aparecer vazio, nada de "herdar" por engano o áudio de outra voz.
+Assim que o áudio dessa voz for enviado de verdade, ela passa a aparecer
+normalmente, junto com as demais.
+
+Isso também corrige o primeiro áudio que toca sozinho ao abrir a aba: antes
+podia pegar a voz errada se a primeira da lista fosse a que não tinha
+áudio; agora sempre começa pela primeira voz que tem áudio de verdade.
+
+6) CORRIGIDO: a imagem do pôr do sol só aparece no Versículo
+   -----------------------------------------------------------------
+No item 3 desta atualização, eu passei a colocar uma imagem de fundo
+(aquela do pôr do sol, parecida com o exemplo que você mandou) em TODA
+notificação do app — pra deixar bonito igual às notificações "de verdade"
+de outros apps. Só que isso teve um efeito que você não queria: notificações
+que não têm nada a ver com o Versículo — tipo "Presença na escala" (quando
+alguém avisa que não vai poder participar), avisos do ADM, financeiro etc.
+— também passaram a vir com essa mesma imagem, como se fossem todas a
+mesma coisa.
+
+O QUE FOI CORRIGIDO
+----------------------
+Agora a imagem de fundo (notif-fundo.jpg) só é usada na notificação do
+"Versículo do momento" (manhã/tarde/noite). Todas as outras notificações
+— escala, presença, financeiro, avisos do ADM, etc. — voltam a usar só o
+ícone normal e redondo do app (sem a fotografia de fundo), exatamente como
+antes de eu ter mexido nas notificações.
+
 COMO INSTALAR (Termux)
 ------------------------
 cd ~/mmibnmapp
 unzip -o ~/storage/downloads/mmibnmapp_atualizacao_v152.zip
 git add -A
-git commit -m "v152: corrige lentidao + marcar cantor sem audio + icone das notificacoes + trava definitiva no lapis do Tom"
+git commit -m "v152: corrige lentidao + marcar cantor sem audio + icone das notificacoes + trava definitiva no lapis do Tom + player so mostra voz com audio + imagem de fundo so no versiculo"
 git push
 
 Depois: feche o app completamente e abra de novo (ou recarregue puxando a

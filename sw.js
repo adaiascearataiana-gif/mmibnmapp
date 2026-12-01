@@ -131,18 +131,23 @@ self.addEventListener('fetch', function (e) {
 /* ===== Notificações na barra do celular (Web Push) =====
    TODA notificação (seja Web Push real, seja um aviso local tipo o
    "versículo do dia") passa por mostraAviso(), que sempre fixa o ícone
-   do app (notif-icon-192.png), o selo da barra de status (badge-96.png)
-   e uma imagem de fundo (notif-fundo.jpg) — em URL absoluta (a partir da
-   própria origem do app), pra nunca depender de interpretação de caminho
-   relativo e nunca ficar sem ícone. */
+   do app (notif-icon-192.png) e o selo da barra de status (badge-96.png)
+   — em URL absoluta (a partir da própria origem do app), pra nunca
+   depender de interpretação de caminho relativo e nunca ficar sem ícone.
+   A IMAGEM de fundo (notif-fundo.jpg) é só pro "Versículo do momento"
+   (tag 'ibnm-versiculo') — escala, financeiro, avisos do ADM etc. NÃO
+   usam essa imagem, só o ícone normal do app. */
 function mostraAviso(d) {
   var base = self.registration.scope; // ex.: https://meusite.com/
   var abs = function (nome) { return new URL(nome, base).href; };
-  return self.registration.showNotification(d.title || 'Ministério de Música IBNM', {
-    body: d.body || '', icon: abs('notif-icon-192.png'), badge: abs('badge-96.png'), image: abs('notif-fundo.jpg'),
+  var ehVersiculo = d.tag === 'ibnm-versiculo';
+  var opts = {
+    body: d.body || '', icon: abs('notif-icon-192.png'), badge: abs('badge-96.png'),
     tag: d.id ? 'ibnm-' + d.id : (d.tag || undefined), renotify: true, vibrate: [80, 40, 80],
     data: { link: d.link || '' }
-  });
+  };
+  if (ehVersiculo) opts.image = abs('notif-fundo.jpg');
+  return self.registration.showNotification(d.title || 'Ministério de Música IBNM', opts);
 }
 self.addEventListener('push', function (e) {
   var d = {};

@@ -1326,7 +1326,11 @@ window.musWhats=function(id, aba){ const t=musWhatsTxt(id, aba); if(!t) return; 
 /* ============== PLAYER (audios do Google Drive) ============== */
 function driveUrl(id){ return 'https://drive.google.com/uc?export=download&id='+id; }
 function renderPlayer(m){
-  const audios=m.audios||[];
+  /* só entra no player quem REALMENTE tem áudio salvo (url preenchida) —
+     dá pra marcar o nome de quem vai cantar sem áudio nenhum (aba Áudio,
+     ADM), e esse "espaço reservado" não pode aparecer aqui como se fosse
+     um áudio de verdade. */
+  const audios=(m.audios||[]).filter(a=>a&&a.url);
   if(!audios.length) return `<div class="empty"><div class="big">\uD83C\uDFA7</div>Nenhum áudio disponível ainda.</div>`;
   const primeiro=audios[0];
   return `<div class="player">

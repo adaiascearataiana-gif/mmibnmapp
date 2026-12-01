@@ -2253,7 +2253,7 @@ if(typeof window.abrirMusica==='function'){ const _am47=window.abrirMusica;
 /* o player já nasce com o endereço certo, sem "autoplay" e carregando antes do toque */
 if(typeof renderPlayer==='function'){ const _rp=renderPlayer;
   window.renderPlayer=renderPlayer=function(m){ let h=_rp.apply(this,arguments);
-    try{ const a0=(m&&m.audios&&m.audios[0])||null, id=a0&&DRV_ID(a0.url); h=h.replace(/<audio id="plAudio" controls autoplay/,'<audio id="plAudio" controls preload="auto"');
+    try{ const a0=(m&&m.audios||[]).find(a=>a&&a.url)||null, id=a0&&DRV_ID(a0.url); h=h.replace(/<audio id="plAudio" controls autoplay/,'<audio id="plAudio" controls preload="auto"');
       if(id){ const f=audioFontes(id); if(f.length) h=h.replace(/(<audio id="plAudio"[^>]*?src=")[^"]*(")/, (_,x,y)=>x+f[0].u.replace(/&/g,'&amp;').replace(/"/g,'&quot;')+y).replace('<audio id="plAudio"','<audio id="plAudio" data-drv="'+id+'" data-fi="0" data-fm="'+f[0].m+'"'); }
     }catch(_){}
     return h; }; }
