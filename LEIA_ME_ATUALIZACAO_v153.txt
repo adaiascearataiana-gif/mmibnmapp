@@ -1,0 +1,78 @@
+ATUALIZAÇÃO v153 — Ministério de Música IBNM
+==============================================
+
+Esta atualização traz UMA coisa:
+
+1) NOVO: evento esquecido vira "concluído" sozinho, à meia-noite
+   -----------------------------------------------------------------
+
+O QUE ERA (o problema)
+--------------------------
+Todo culto/evento do SETLIST (ex.: "CULTO DA NOITE", "EBD") só entra no
+histórico de "Músicas já cantadas" quando o ADM toca manualmente no botão
+laranja "CONCLUIR EVENTO". Se o ADM esquecer de tocar nesse botão e a
+semana virar (o SETLIST da próxima semana assume o lugar do antigo), o
+SETLIST antigo — com as músicas daquele culto — é substituído e PERDIDO
+para sempre. As músicas daquele culto nunca entram no histórico, mesmo
+que o culto tenha realmente acontecido.
+
+Foi exatamente isso que encontrei ao auditar o histórico: o "CULTO DA
+NOITE" de domingo, 29/11/2026, nunca foi concluído — só a "EBD" daquele
+mesmo domingo está no histórico. As músicas daquele culto da noite já não
+existem mais em nenhum lugar do sistema (nem no SETLIST, que já virou o
+da semana seguinte), então infelizmente não dá pra recuperá-las sozinho —
+only o ADM, de memória ou de alguma anotação própria, pode informar quais
+foram, pra eu cadastrar manualmente nessa data.
+
+O QUE FOI CORRIGIDO (pra não acontecer de novo)
+---------------------------------------------------
+Agora, todo santo dia à meia-noite (ou na próxima vez que o app for
+aberto, caso o celular estivesse fechado na virada), o sistema confere
+sozinho: existe algum evento do SETLIST com DATA JÁ PASSADA e que ainda
+não foi concluído? Se existir, o próprio sistema:
+  • grava as músicas daquele evento em "Músicas já cantadas" (do mesmo
+    jeito que o botão "CONCLUIR EVENTO" manual faz);
+  • marca o evento como concluído, com um selo "🕛 automático" pra você
+    saber que foi o sistema que encerrou sozinho, não um ADM;
+  • isso acontece sempre ANTES de qualquer troca de semana, então o
+    SETLIST antigo nunca mais é substituído sem que as músicas dele já
+    estejam garantidas no histórico.
+
+IMPORTANTE: se o ADM já concluiu o evento manualmente (como sempre foi),
+nada muda — o sistema só age em eventos que NINGUÉM concluiu.
+
+Esse fechamento automático só acontece com o app aberto por um ADM (é
+assim que o site funciona: sem um "servidor rodando sozinho" 24 horas).
+Ou seja: ele dispara à meia-noite se o app estiver aberto naquele
+instante, OU na próxima vez que qualquer ADM abrir o app depois disso —
+não importa se passaram várias horas ou vários dias, o sistema sempre
+vai conferir e fechar o que ficou pendente assim que alguém abrir o app.
+
+SOBRE A AUDITORIA QUE EU FIZ (pedido 1 desta conversa)
+-----------------------------------------------------------
+Comparei o histórico de "Músicas já cantadas" com os SETLISTs das últimas
+semanas. Constatei que:
+  • o sistema NÃO guarda os SETLISTs de semanas passadas em nenhum outro
+    lugar — assim que a semana vira, o SETLIST antigo é substituído. A
+    ÚNICA cópia duradoura das músicas é o histórico "Músicas já cantadas",
+    e só entra lá quando o evento é concluído (manual ou, agora, automático);
+  • conferindo as últimas semanas, encontrei UMA lacuna: "CULTO DA NOITE"
+    de 29/11/2026 (domingo) nunca foi concluído e está faltando no
+    histórico — só a EBD daquele dia está lá. Todos os outros eventos das
+    últimas semanas (EBD e Culto da Noite de cada domingo, Culto de
+    Quarta-feira) estão certinhos no histórico.
+  • infelizmente, como esse SETLIST específico já foi substituído, não
+    tenho como recuperar quais músicas foram cantadas naquele culto da
+    noite — preciso que você me informe (de memória, foto, print do grupo
+    etc.) pra eu cadastrar certinho na data de 29/11/2026.
+
+COMO INSTALAR (Termux)
+------------------------
+cd ~/mmibnmapp
+unzip -o ~/storage/downloads/mmibnmapp_atualizacao_v153.zip
+git add -A
+git commit -m "v153: evento vencido e nao concluido entra sozinho no historico a meia-noite"
+git push
+
+Depois: feche o app completamente e abra de novo (ou recarregue puxando a
+tela) para o celular pegar a versão nova.

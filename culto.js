@@ -357,6 +357,43 @@ async function gravarEventos(sl){
     return rows.length;
   }finally{ _gravandoEv=false; }
 }
+/* AUTO: conclui sozinho qualquer evento cuja data já passou e que ninguém
+   encerrou manualmente (ADM esqueceu de tocar em "CONCLUIR EVENTO") — grava
+   as músicas em "Músicas já cantadas" e marca como concluído, do mesmo jeito
+   que o concluirEvento manual (idempotente: nunca duplica). Roda SEMPRE antes
+   de qualquer troca de semana (promoverProxima), porque senão o SETLIST
+   antigo seria substituído pelo da próxima semana e as músicas daquele culto
+   se perderiam pra sempre, sem nunca entrar no histórico.
+   Se o ADM já concluiu manualmente, o evento já está com concluido=true e
+   nem entra na lista de pendentes — fica exatamente como está. */
+async function autoConcluirVencidos(){
+  try{
+    if(!(window.ehAdminReal? ehAdminReal() : adm())) return false;
+    const C=(typeof APP_CFG!=='undefined'&&APP_CFG)||{}; const hoje=hojeISO();
+    const chaves=['setlist','setlist_prox'].concat(Object.keys(C).filter(k=>k.indexOf('slx_')===0||k.indexOf('slq_')===0));
+    let algumaMudanca=false;
+    for(const chave of chaves){
+      const sl=normSl(C[chave],chave); if(!sl||!Array.isArray(sl.eventos)||!sl.eventos.length) continue;
+      const pendentes=sl.eventos.filter(ev=>ev&&!ev.concluido&&ev.data&&ev.data<hoje&&(ev.itens||[]).length);
+      if(!pendentes.length) continue;
+      let mudouEssa=false;
+      for(const ev of pendentes){
+        try{
+          await gravarEventos({inicio:sl.inicio,fim:sl.fim,tons:sl.tons||{},eventos:[ev]});
+          ev.concluido=true; ev.concluido_em=new Date().toISOString(); ev.concluido_auto=true;
+          mudouEssa=true; algumaMudanca=true;
+          try{ toast('🕛 Evento "'+(ev.nome||'EVENTO')+'" ('+dataBR(ev.data)+') foi encerrado automaticamente — músicas já estão no histórico.'); }catch(_){}
+        }catch(err){ try{ console.warn('autoConcluirVencidos:',chave,ev.nome,err); }catch(_){} }
+      }
+      if(mudouEssa){
+        const evs=JSON.parse(JSON.stringify(sl.eventos));
+        try{ await salvarConfig(chave,packSl(sl,evs)); }catch(err){ try{ console.warn('autoConcluirVencidos salvar:',chave,err); }catch(_){} }
+      }
+    }
+    if(algumaMudanca){ try{ if(typeof cloudCantadas==='function') await cloudCantadas(); }catch(_){} }
+    return algumaMudanca;
+  }catch(_){ return false; }
+}
 /* ADM encerra o evento: grava as músicas em musicas_cantadas e marca como concluído */
 window.concluirEvento=async function(ctx,i){
   if(!adm()) return;
@@ -535,14 +572,14 @@ function cardEventos(sl,titulo,ctx){
     h+='<div class="pl-evv'+(done?' ok':'')+'"><div class="pl-evv-h"><span class="nn">'+(i+1)+'</span>'+
       '<b>'+e(String(ev.nome||'EVENTO').trim()||'EVENTO')+'</b>'+
       (ev.data?'<span class="dt">'+dataBR(ev.data)+'</span>':'')+
-      (done?'<span class="tag">✅ Concluído</span>':'')+
+      (done?'<span class="tag">✅ Concluído'+(ev.concluido_auto?' · 🕛 automático':'')+'</span>':'')+
       (_plReord&&_plReordCtx===ctx? '<span class="mv"><button onclick="plReordMov('+i+',-1)" aria-label="Subir evento">↑</button><button onclick="plReordMov('+i+',1)" aria-label="Descer evento">↓</button></span>':'')+
       '</div><div>';
     h+=(ev.itens&&ev.itens.length)? ev.itens.map((id,k)=>linhaItem(id,k,sl,ctx)).join('') : '<p class="pl-evv-vazio">Nenhuma música neste evento ainda.</p>';
     h+='</div>';
     if(a && !(_plReord&&_plReordCtx===ctx)){
       h+= done
-        ? '<div class="pl-ev-ok">✅ EVENTO CONCLUÍDO - HISTÓRICO ENVIADO</div>'
+        ? '<div class="pl-ev-ok">✅ EVENTO CONCLUÍDO - HISTÓRICO ENVIADO'+(ev.concluido_auto?' (automático, à meia-noite)':'')+'</div>'
         : '<button class="pl-ev-todo" onclick="concluirEvento(\''+ctx+'\','+i+')">CONCLUIR EVENTO</button>';
     }
     h+='</div>';
@@ -917,6 +954,11 @@ window.publicarPlaylist=async function(){
    eventos) — e o da próxima semana fica VAZIO p/ montar o novo. */
 async function promoverProxima(){
   try{ if(!(window.ehAdminReal? ehAdminReal() : adm())) return;
+    /* SEMPRE primeiro: fecha sozinho qualquer evento vencido e não concluído
+       — antes de trocar de semana, senão o SETLIST antigo seria substituído
+       e aquelas músicas se perderiam para sempre (nunca mais entrariam no
+       histórico). Ver autoConcluirVencidos() acima. */
+    try{ await autoConcluirVencidos(); }catch(_){}
     const C=APP_CFG||{}; const hoje=hojeISO(); let mudou=false;
     let p=normSl(C.setlist_prox,'setlist_prox'); let a=normSl(C.setlist,'setlist');
     /* 1) próxima → esta semana (virada domingo→segunda ou a data já chegou) */
