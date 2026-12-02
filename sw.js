@@ -1,9 +1,11 @@
 /* Service Worker - Ministério de Música IBNM */
-const CACHE = 'mmibnm-v152';
+const CACHE = 'mmibnm-v155';
 const CORE = [
   './',
   './index.html',
   './manifest.webmanifest',
+  './biblia-versos.js',
+  './biblia.js',
   './hinos.js',
   './cantor.js',
   './harpa.js',

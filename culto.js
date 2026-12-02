@@ -240,10 +240,10 @@ function listaDe(id){
 function existe(id){ id=String(id); if(id.indexOf('cc:')===0) return !!hino(id.slice(3)); if(id.indexOf('hr:')===0) return !!(window.HARPA||[]).find(h=>h.n===+id.slice(3)); if(id.indexOf('hcc:')===0) return typeof hccHino==='function'; return !!(DB.musicas||[]).find(m=>m.id===id); }
 function info(id){
   id=String(id);
-  if(id.indexOf('cc:')===0){ const h=hino(id.slice(3)); return {hino:true,ic:'📖',t:h?h.n+' · '+h.titulo:'Hino '+id.slice(3),s:'Cantor Cristão'+(h&&h.ritmo?' · '+h.ritmo:''),tom:h?h.tom:''}; }
-  if(id.indexOf('hr:')===0){ const n=+id.slice(3); const h=(window.HARPA||[]).find(x=>x.n===n); return {hino:true,ic:'🎼',t:h?(h.n+' · '+h.titulo):('Hino Harpa '+n),s:'Harpa Cristã',tom:h&&h.tom?h.tom:''}; }
-  if(id.indexOf('hcc:')===0){ const n=+id.slice(4); const h=(typeof hccHino==='function')?hccHino(n):null; return {hino:true,ic:'📕',t:h?(h.n+' · '+h.titulo):('HCC '+n),s:'HCC',tom:h&&h.tom?h.tom:''}; }
-  const m=(DB.musicas||[]).find(x=>x.id===id)||{}; return {hino:false,ic:'🎵',t:m.titulo||'(música removida)',s:m.artista||'',tom:''};
+  if(id.indexOf('cc:')===0){ const h=hino(id.slice(3)); return {hino:true,ic:'📖',t:h?h.n+' - '+h.titulo:'Hino '+id.slice(3),s:'Cantor Cristão'+(h&&h.ritmo?' · '+h.ritmo:''),tom:h?h.tom:''}; }
+  if(id.indexOf('hr:')===0){ const n=+id.slice(3); const h=(window.HARPA||[]).find(x=>x.n===n); return {hino:true,ic:'🎼',t:h?(h.n+' - '+h.titulo):('Hino Harpa '+n),s:'Harpa Cristã',tom:h&&h.tom?h.tom:''}; }
+  if(id.indexOf('hcc:')===0){ const n=+id.slice(4); const h=(typeof hccHino==='function')?hccHino(n):null; return {hino:true,ic:'📕',t:h?(h.n+' - '+h.titulo):('HCC '+n),s:'HCC',tom:h&&h.tom?h.tom:''}; }
+  const m=(DB.musicas||[]).find(x=>x.id===id)||{}; const artista=String(m.artista||'').trim()||'Intérprete não cadastrado'; return {hino:false,ic:'🎵',t:m.titulo||'(música removida)',s:artista,tom:''};
 }
 window.abrirItem=function(id,ctx){ id=String(id); if(ctx!==undefined) window.__slCtx=ctx; window.__slAbre=id; if(id.indexOf('cc:')===0){ if(window.cantorAbrir) cantorAbrir(+id.slice(3)); } else if(id.indexOf('hr:')===0){ if(window.harpaAbrir) harpaAbrir(+id.slice(3)); } else if(id.indexOf('hcc:')===0){ if(window.hccAbrir) hccAbrir(+id.slice(4)); } else abrirMusica(id,'cifra'); };
 function rotuloSemitom(v){ return v? (v>0?'+':'')+v : ''; }
@@ -1297,6 +1297,37 @@ window.compartilharSetlist=function(){
     const sl=(typeof window.setlistDe==='function')? window.setlistDe(ehExtra? aba : (prox?'prox':'')) : null;
     if(!sl) return toast('Não há SETLIST publicado nesta aba.');
     const evs=(sl.eventos&&sl.eventos.length)? sl.eventos : null;
+    /* v154: captura os escalados do mesmo período do SETLIST que está sendo compartilhado. */
+    const escalaSemanal=()=>{
+      try{
+        const E=(typeof window.escalaAtiva==='function')? window.escalaAtiva() : ((typeof DB!=='undefined'&&DB.escala)||null);
+        if(!E||!Array.isArray(E.colunas)||!Array.isArray(E.linhas)) return [];
+        const parseLocal=s=>{ const m=String(s||'').slice(0,10).match(/^(\d{4})-(\d{2})-(\d{2})$/); return m?new Date(+m[1],+m[2]-1,+m[3],12):null; };
+        const chaveData=d=>d&&Number.isFinite(d.getTime())?d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'):'';
+        const evDatas=(evs||[]).map(x=>String(x&&x.data||'').slice(0,10)).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x));
+        const datasEv=evDatas.map(parseLocal).filter(Boolean).sort((a,b)=>a-b);
+        let ini=parseLocal(sl.inicio), fim=parseLocal(sl.fim);
+        if(!ini&&datasEv.length) ini=datasEv[0]; if(!fim&&datasEv.length) fim=datasEv[datasEv.length-1];
+        if(ini&&fim&&fim<ini){ const t=ini; ini=fim; fim=t; }
+        const fallback=(!ini||!fim)&&!evDatas.length&&typeof window.__escIdxSemana==='function'?window.__escIdxSemana(prox?1:0):-1;
+        const normCol=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+        const ignorarCol=c=>/^(data|dt|dia|dia da semana|semana|evento|culto|programa|ocasiao|periodo|periodo inicio|periodo fim)$/.test(normCol(c))||/^(coluna|col)\s*\d*$/.test(normCol(c));
+        const semValor=v=>{ const s=String(v||'').trim().replace(/\s+/g,' '), n=s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(); return !s||/^(?:x+|[*#•·._—– -]+|n\/?a|sem|a definir|definir|nenhum|ninguem|\?+)$/.test(n); };
+        const linhas=[];
+        E.linhas.forEach((l,i)=>{
+          const info=(typeof window.__escLinhaInfo==='function')?window.__escLinhaInfo(i):null;
+          const dt=info&&info.dt instanceof Date?info.dt:null; const key=chaveData(dt);
+          const noPeriodo=(ini&&fim&&dt)?dt>=ini&&dt<=fim:(evDatas.length?evDatas.includes(key):i===fallback);
+          if(!noPeriodo) return;
+          const cel=(l&&l.celulas)||{};
+          const funcoes=E.colunas.filter(c=>!ignorarCol(c)).map(c=>({nome:String(c||'').trim(),valor:String(cel[c]||'').trim().replace(/\s*\n\s*/g,' · ').replace(/\s{2,}/g,' ')})).filter(x=>x.nome&&!semValor(x.valor));
+          if(!funcoes.length) return;
+          linhas.push({dt,data:(info&&info.data)||'',evento:(info&&info.evento)||'CULTO',funcoes});
+        });
+        return linhas.sort((a,b)=>(a.dt||0)-(b.dt||0));
+      }catch(_){ return []; }
+    };
+    const escaladosSemana=escalaSemanal();
     const IM=(typeof window.infoM==='function')? window.infoM : function(){ return {ic:'🎵',t:'Música'}; };
     const cv=document.createElement('canvas'); const ctx=cv.getContext('2d');
     const W=1080, PAD=56; cv.width=W;
@@ -1356,12 +1387,15 @@ window.compartilharSetlist=function(){
     const addEv=(hdr,ids,tons)=>{
       ctx.font='bold 34px '+F; const lH=wrap(hdr,W-PAD*2-80);
       const itens=(ids||[]).map(id=>{ const f=IM(id)||{}; const v=(tons||{})[id]||0; const sid=String(id);
-        let fonte='';
-        if(sid.indexOf('cc:')===0) fonte=' - Cantor Cristão';
-        else if(sid.indexOf('hr:')===0) fonte=' - Harpa';
-        else if(sid.indexOf('hcc:')===0) fonte=' - HCC';
-        else if(f.s && !/^x+$/i.test(String(f.s).trim())) fonte=' - '+f.s;
-        const label=(f.ic==='🎵'?'':(f.ic||'')+' ')+(f.t||'Música')+fonte+(v?(v>0?' +'+v:' '+v):'');
+        let titulo=String(f.t||'Música').trim(), fonte=String(f.s||'').trim();
+        const semNumero=titulo.replace(/^\s*\d+\s*[·.-]\s*/,'');
+        if(sid.indexOf('cc:')===0){ titulo=sid.slice(3)+' - '+semNumero; fonte='Cantor Cristão'; }
+        else if(sid.indexOf('hr:')===0){ titulo=sid.slice(3)+' - '+semNumero; fonte='Harpa Cristã'; }
+        else if(sid.indexOf('hcc:')===0){ titulo=sid.slice(4)+' - '+semNumero; fonte='HCC'; }
+        const fonteLower=fonte.toLowerCase();
+        if(!fonte || /^x+$/i.test(fonte) || /^[*#—–-]+$/.test(fonte) || fonteLower==='na' || fonteLower==='n/a') fonte='Intérprete não cadastrado';
+        const tom=v?' · Tom '+(v>0?'+'+v:v):'';
+        const label=titulo+' - '+fonte+tom;
         ctx.font='31px '+F; const ls=wrap(label,W-PAD*2-150);
         return {label:label,lines:ls.length}; });
       const h=22+(lH.length*46+26)+itens.reduce((s,it)=>s+it.lines*42+18,0)+18;
@@ -1389,6 +1423,50 @@ window.compartilharSetlist=function(){
     if(evs){ evs.forEach(ev=> addEv(nomeEv(ev), ev.itens||[], sl.tons||{})); }
     else if((sl.itens||[]).length){ addEv('Músicas do SETLIST', sl.itens||[], sl.tons||{}); }
     else parts.push({h:90,draw:(y)=>{ ctx.fillStyle='#5b6b64'; ctx.font='30px '+F; ctx.textAlign='left'; ctx.fillText('(sem músicas)',PAD,y+54); }});
+    /* ---------- ESCALA DA SEMANA (funções e nomes) ---------- */
+    const tituloEscala='ESCALADOS DA SEMANA';
+    parts.push({h:82,draw:(y)=>{
+      ctx.fillStyle='#0b3d2e'; rr(PAD,y+6,W-PAD*2,64,16); ctx.fill();
+      ctx.fillStyle='#fff'; ctx.font='bold 34px '+F; ctx.textAlign='left'; ctx.textBaseline='alphabetic';
+      ctx.fillText(tituloEscala,PAD+26,y+49);
+    }});
+    if(escaladosSemana.length){
+      escaladosSemana.forEach(item=>{
+        const cab=(item.data?item.data+' · ':'')+String(item.evento||'CULTO').toUpperCase();
+        ctx.font='bold 32px '+F; const lCab=wrap(cab,W-PAD*2-80);
+        const funcoes=item.funcoes.map(f=>{
+          ctx.font='bold 21px '+F; const lNome=wrap(String(f.nome||'').toUpperCase(),W-PAD*2-80);
+          ctx.font='29px '+F; const lValor=wrap(f.valor,W-PAD*2-80);
+          return {lNome,lValor,h:lNome.length*27+5+lValor.length*38+14};
+        });
+        const hCab=lCab.length*42+18;
+        const hCard=20+hCab+14+funcoes.reduce((s,f)=>s+f.h,0)+18;
+        parts.push({h:hCard+6,draw:(y)=>{
+          ctx.fillStyle='#fff'; rr(PAD,y+6,W-PAD*2,hCard-6,20); ctx.fill();
+          ctx.strokeStyle='#d9e7e1'; ctx.lineWidth=2; ctx.stroke();
+          ctx.fillStyle='#0b3d2e'; rr(PAD+16,y+20,W-PAD*2-32,hCab,14); ctx.fill();
+          ctx.fillStyle='#fff'; ctx.font='bold 32px '+F; ctx.textAlign='left'; ctx.textBaseline='alphabetic';
+          let yy=y+20; lCab.forEach(l=>{ ctx.fillText(l,PAD+34,yy+38); yy+=42; });
+          let ry=y+20+hCab+14;
+          funcoes.forEach((f,i)=>{
+            ctx.fillStyle='#1f7a5a'; ctx.font='bold 21px '+F; ctx.textAlign='left';
+            f.lNome.forEach(l=>{ ctx.fillText(l,PAD+34,ry+21); ry+=27; });
+            ry+=5; ctx.fillStyle='#123024'; ctx.font='29px '+F;
+            f.lValor.forEach(l=>{ ctx.fillText(l,PAD+34,ry+30); ry+=38; });
+            ry+=14;
+          });
+        }});
+      });
+    }else{
+      const msg='A escala deste período não foi localizada no app.';
+      ctx.font='28px '+F; const lMsg=wrap(msg,W-PAD*2-70); const hMsg=28+lMsg.length*40+24;
+      parts.push({h:hMsg+6,draw:(y)=>{
+        ctx.fillStyle='#fff'; rr(PAD,y+6,W-PAD*2,hMsg-6,18); ctx.fill();
+        ctx.strokeStyle='#d9e7e1'; ctx.lineWidth=2; ctx.stroke();
+        ctx.fillStyle='#5b6b64'; ctx.font='28px '+F; ctx.textAlign='left';
+        lMsg.forEach((l,i)=>ctx.fillText(l,PAD+24,y+50+i*40));
+      }});
+    }
     /* ---------- CHAMADA PARA AÇÃO (confirmação de presença) ---------- */
     const c1='✅ ABRA O APP E CONFIRME SUA PRESENÇA';
     const c2='Escalado(a)? Sua confirmação fortalece o ministério 💪';

@@ -1,0 +1,43 @@
+ATUALIZAÇÃO v155 — MM IBNM
+CRÉDITOS NO SETLIST + 2 VERSÍCULOS POR PERÍODO
+
+1) CRÉDITO/INTÉRPRETE AO LADO DE CADA MÚSICA
+A imagem compartilhada do SETLIST agora usa este padrão:
+- Hino 245: 245 - Cristo vai passar - Cantor Cristão
+- Música: Aclame ao Senhor - Diante do Trono
+
+Também padronizei a forma de exibir o número do hino no SETLIST do app. As músicas comuns usam o intérprete/banda salvo no cadastro. Se o cadastro estiver sem esse crédito, aparece “Intérprete não cadastrado” — não inventei nomes.
+
+A imagem continua trazendo, abaixo das músicas, os escalados do mesmo período: evento/data e funções preenchidas (Vocal, Devocional, Instrumentos, Equipe de Som etc.).
+
+2) DOIS VERSÍCULOS EM CADA PERÍODO
+Cada período passa a trazer dois versículos completos, com suas referências, juntos na mesma janela e em uma única notificação — não são duas notificações separadas:
+- Manhã: 05h–11h59
+- Tarde: 12h–17h59
+- Noite: 18h–23h59
+
+O botão “Ver versículo de agora” e o botão de compartilhar também usam os dois. No aviso do celular, o texto pode aparecer resumido pela própria tela de notificações; ao tocar, o app abre a janela com os dois versículos completos.
+
+Também liguei o módulo da Bíblia e sua lista de versículos à página principal e ao cache offline do app, para que a atualização seja carregada corretamente.
+
+ARQUIVOS
+- culto.js
+- biblia.js
+- biblia-versos.js
+- index.html
+- sw.js
+
+INSTALAÇÃO PELO TERMUX
+1. Baixe mmibnmapp_atualizacao_v155.zip para Downloads.
+2. No Termux, execute:
+
+cd ~/mmibnmapp
+unzip -o ~/storage/downloads/mmibnmapp_atualizacao_v155.zip
+git add -A
+git commit -m "v155: creditos no setlist e dois versiculos por periodo"
+git push
+
+Depois do push, aguarde a publicação do site e abra/atualize o app. O cache também foi atualizado para v155. Se o app continuar mostrando a versão anterior, feche-o completamente e abra novamente.
+
+PRÉVIA VISUAL
+A imagem mmibnmapp_exemplo_creditos_setlist_v155.png, enviada junto no chat, demonstra o formato de crédito e a seção da escala. Ela usa exemplos pedidos; as informações da imagem gerada pelo app virão do SETLIST e da escala cadastrados.

@@ -3,8 +3,8 @@
    • Menu → 📖 Bíblia: leitura completa (livro, capítulo, busca,
      tamanho da letra, copiar/compartilhar). O texto (biblia-texto.js)
      só é baixado na 1ª vez que abre e depois fica no aparelho.
-   • Versículo do momento: manhã (5h–11h59), tarde (12h–17h59) e
-     noite (18h–23h59) — o mesmo para todo o ministério naquele período.
+   • Versículo do momento: 2 versículos por período — manhã (5h–11h59),
+     tarde (12h–17h59) e noite (18h–23h59), o mesmo para todo o ministério.
      Aparece numa janela ao abrir o app; com o app em segundo plano,
      chega como notificação. Sem genealogias nem listas de nomes.
    Texto: Bíblia Livre — CC BY 3.0 BR (bibliaportugues.com)
@@ -32,22 +32,28 @@ const PER = [ {k:'manha',nm:'da manhã',ic:'☀️',ini:5,fim:12}, {k:'tarde',nm
 function periodo(d){ d=d||new Date(); const h=d.getHours(); for(let i=0;i<PER.length;i++) if(h>=PER[i].ini && h<PER[i].fim) return i; return -1; }
 const gcd=(a,b)=>b?gcd(b,a%b):a;
 const PASSO=(()=>{ const n=VS.length; for(let p=409;;p++) if(gcd(p,n)===1) return p; })();
-function versoDe(d,p){
+function versosDe(d,p){
   const dia=Math.floor((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-Date.UTC(2026,0,1))/864e5);
-  const n=VS.length, k=((dia*3+p)%n+n)%n;
-  return VS[(k*PASSO+17)%n];
+  const n=VS.length; if(!n) return [];
+  const periodoN=Math.max(0,Math.min(PER.length-1,+p||0));
+  const base=((dia*PER.length*2+periodoN*2)%n+n)%n;
+  const indices=[0,1].map(i=>((((base+i)%n)*PASSO+17)%n+n)%n);
+  return [...new Set(indices)].map(i=>VS[i]).filter(Boolean);
 }
 const chave = (d,p) => d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()+'-'+PER[p].k;
 const desligado = () => LS.g('ibnm_vers_off')==='1';
 
-function popup(v,p,manual){
+function popup(vs,p,manual){
   document.querySelectorAll('.vd-bg').forEach(x=>x.remove());
-  const P=PER[p>=0?p:0], [b,c,n,t]=v;
+  const lista=(Array.isArray(vs)&&Array.isArray(vs[0]))?vs:(vs?[vs]:[]); if(!lista.length) return;
+  const P=PER[p>=0?p:0], [b,c,n]=lista[0];
+  const blocos=lista.map(v=>{ const [vb,vc,vn,t]=v; return '<div class="vd-verso"><blockquote class="vd-txt">'+e(t)+'</blockquote><div class="vd-ref">'+e(ref(vb,vc,vn))+'</div></div>'; }).join('');
+  const textoCompartilhado=lista.map(v=>v[3]+'\n— '+ref(v[0],v[1],v[2])).join('\n\n');
   const bg=document.createElement('div'); bg.className='vd-bg';
-  bg.innerHTML='<div class="vd" role="dialog" aria-modal="true" aria-label="Versículo '+e(P.nm)+'">'+
-    '<div class="vd-top"><span>'+P.ic+' Versículo '+e(P.nm)+'</span><button class="vd-x" aria-label="Fechar">✕</button></div>'+
-    '<blockquote class="vd-txt">'+e(t)+'</blockquote><div class="vd-ref">'+e(ref(b,c,n))+'</div>'+
-    '<div class="vd-acts"><button class="vd-b" data-a="ler">📖 Ler o capítulo'+(versao().id?' ('+versao().k+')':'')+'</button><button class="vd-b" data-a="comp">📤 Compartilhar</button></div>'+
+  bg.innerHTML='<div class="vd" role="dialog" aria-modal="true" aria-label="2 versículos '+e(P.nm)+'">'+
+    '<div class="vd-top"><span>'+P.ic+' 2 versículos '+e(P.nm)+'</span><button class="vd-x" aria-label="Fechar">✕</button></div>'+
+    blocos+
+    '<div class="vd-acts"><button class="vd-b" data-a="ler">📖 Ler o capítulo'+(versao().id?' ('+versao().k+')':'')+'</button><button class="vd-b" data-a="comp">📤 Compartilhar os 2</button></div>'+
     '<button class="vd-amem">Amém 🙏</button>'+
     '<div class="vd-pe"><span>'+CREDITO+'</span>'+(manual?'':'<button data-a="off">Não mostrar mais</button>')+'</div></div>';
   document.body.appendChild(bg);
@@ -56,10 +62,10 @@ function popup(v,p,manual){
   bg.querySelector('.vd-x').onclick=fecha; bg.querySelector('.vd-amem').onclick=fecha;
   bg.querySelectorAll('[data-a]').forEach(x=>x.onclick=()=>{ const a=x.dataset.a;
     if(a==='ler'){ fecha(); BB.b=b; BB.c=c; BB.v=n; BB.modo='ler'; salvaPos(); go('biblia'); abreVer(b,c,n); }
-    else if(a==='comp') compartilha(t+'\n— '+ref(b,c,n));
+    else if(a==='comp') compartilha(textoCompartilhado);
     else if(a==='off'){ LS.s('ibnm_vers_off','1'); fecha(); try{ toast('Versículos desligados. Para ligar de novo: Menu → 📖 Bíblia.'); }catch(_){} } });
 }
-window.versiculoAgora=function(){ const d=new Date(); let p=periodo(d); if(p<0) p=2; popup(versoDe(d,p),p,true); };
+window.versiculoAgora=function(){ const d=new Date(); let p=periodo(d); if(p<0) p=2; popup(versosDe(d,p),p,true); };
 async function compartilha(txt){
   try{ if(navigator.share){ await navigator.share({text:txt}); return; } }catch(_){ return; }
   try{ await navigator.clipboard.writeText(txt); toast('Copiado! Cole no WhatsApp. 📋'); }catch(_){ prompt('Copie o versículo:',txt); }
@@ -71,10 +77,11 @@ function podeMostrar(){
   const m=document.getElementById('modal'); if(m && (m.classList.contains('show')||m.classList.contains('open')||getComputedStyle(m).display!=='none')) return false;
   return true;
 }
-async function notifica(v,p){
+async function notifica(versos,p){
   try{ if(!('Notification' in window) || Notification.permission!=='granted' || !navigator.serviceWorker) return false;
     const r=await navigator.serviceWorker.getRegistration(); if(!r) return false;
-    const dados={tipo:'notificar', title:PER[p].ic+' Versículo '+PER[p].nm, body:v[3]+'\n— '+ref(v[0],v[1],v[2]), tag:'ibnm-versiculo', link:'versiculo'};
+    const corpo=(versos||[]).map(v=>v[3]+'\n— '+ref(v[0],v[1],v[2])).join('\n\n');
+    const dados={tipo:'notificar', title:PER[p].ic+' 2 versículos '+PER[p].nm, body:corpo, tag:'ibnm-versiculo', link:'versiculo'};
     if(r.active){ r.active.postMessage(dados); }
     else { await r.showNotification(dados.title,{body:dados.body, icon:new URL('notif-icon-192.png',r.scope).href, badge:new URL('badge-96.png',r.scope).href, image:new URL('notif-fundo.jpg',r.scope).href, tag:dados.tag, data:{link:dados.link}}); }
     return true; }catch(_){ return false; }
@@ -85,17 +92,18 @@ async function verifica(){
   const k=chave(d,p); if(LS.g('ibnm_vers_vis')===k) return;
   _verif=true;
   try{
-    const v=versoDe(d,p);
-    if(document.visibilityState==='hidden'){ if(LS.g('ibnm_vers_not')!==k && await notifica(v,p)) LS.s('ibnm_vers_not',k); }
-    else if(podeMostrar()){ LS.s('ibnm_vers_vis',k); popup(v,p); }
+    const versos=versosDe(d,p);
+    if(!versos.length) return;
+    if(document.visibilityState==='hidden'){ if(LS.g('ibnm_vers_not')!==k && await notifica(versos,p)) LS.s('ibnm_vers_not',k); }
+    else if(podeMostrar()){ LS.s('ibnm_vers_vis',k); popup(versos,p); }
   } finally { _verif=false; }
 }
 setTimeout(verifica,6000); setInterval(verifica,60*1000);
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') setTimeout(verifica,1500); });
 /* toque na notificação */
 if(typeof window.abrirLinkNotif==='function'){ const _a=window.abrirLinkNotif;
-  window.abrirLinkNotif=function(l){ if(l==='versiculo'){ const d=new Date(); let p=periodo(d); if(p<0) p=2; LS.s('ibnm_vers_vis',chave(d,p)); popup(versoDe(d,p),p); return true; } return _a.apply(this,arguments); }; }
-try{ const q=new URLSearchParams(location.search).get('n'); if(q==='versiculo') setTimeout(()=>{ const d=new Date(); let p=periodo(d); if(p<0) p=2; LS.s('ibnm_vers_vis',chave(d,p)); popup(versoDe(d,p),p); },2500); }catch(_){}
+  window.abrirLinkNotif=function(l){ if(l==='versiculo'){ const d=new Date(); let p=periodo(d); if(p<0) p=2; LS.s('ibnm_vers_vis',chave(d,p)); popup(versosDe(d,p),p); return true; } return _a.apply(this,arguments); }; }
+try{ const q=new URLSearchParams(location.search).get('n'); if(q==='versiculo') setTimeout(()=>{ const d=new Date(); let p=periodo(d); if(p<0) p=2; LS.s('ibnm_vers_vis',chave(d,p)); popup(versosDe(d,p),p); },2500); }catch(_){}
 
 /* ---------- leitura ---------- */
 const BB=(()=>{ let o={}; try{ o=JSON.parse(LS.g('ibnm_biblia')||'{}')||{}; }catch(_){} return Object.assign({b:42,c:3,v:0,modo:'livros',fs:18,q:''},o); })();
@@ -134,7 +142,7 @@ function desenha(){
   if(BB.v){ const v=BB.v; setTimeout(()=>{ const p=document.getElementById('bbv'+v); if(p) p.scrollIntoView({block:'center'}); },60); }
 }
 function capsHTML(b){ return '<h4>'+e(LIV[b][0])+' — escolha o capítulo</h4><div class="bb-caps">'+Array.from({length:CAPS[b]},(_,i)=>'<button onclick="bbCap('+b+','+(i+1)+')">'+(i+1)+'</button>').join('')+'</div><button class="bb-b" style="margin-top:10px" onclick="bbLivro(-1)">◀ Todos os livros</button>'; }
-function rodape(){ return '<div class="bb-pe">'+CREDITO+'<br><label><input type="checkbox" '+(desligado()?'':'checked')+' onchange="bbVersOn(this.checked)"> Mostrar o <b>versículo da manhã, da tarde e da noite</b></label> <br><button type="button" class="bb-agora" onclick="versiculoAgora()">✨ Ver o versículo de agora</button></div>'; }
+function rodape(){ return '<div class="bb-pe">'+CREDITO+'<br><label><input type="checkbox" '+(desligado()?'':'checked')+' onchange="bbVersOn(this.checked)"> Mostrar <b>2 versículos por período</b> (manhã, tarde e noite)</label> <br><button type="button" class="bb-agora" onclick="versiculoAgora()">✨ Ver o versículo de agora</button></div>'; }
 function busca(){
   const r=document.getElementById('bbRes'); if(!r) return; const q=sem(BB.q).trim();
   if(q.length<3){ r.innerHTML='<p class="bb-dica">Digite pelo menos 3 letras.</p>'; return; }
@@ -183,7 +191,8 @@ if(typeof ROTAS!=='undefined'){
 const st=document.createElement('style'); st.textContent=`
 .vd-bg{position:fixed;inset:0;z-index:9990;background:rgba(5,30,22,.55);display:flex;align-items:center;justify-content:center;padding:18px;animation:vdIn .25s ease-out}
 @keyframes vdIn{from{opacity:0}to{opacity:1}}
-.vd{width:min(440px,100%);background:#fff;border-radius:20px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.35);animation:vdUp .3s ease-out}
+.vd{width:min(440px,100%);max-height:calc(100dvh - 36px);background:#fff;border-radius:20px;overflow-y:auto;overscroll-behavior:contain;box-shadow:0 18px 50px rgba(0,0,0,.35);animation:vdUp .3s ease-out}
+.vd-verso+.vd-verso{border-top:1px solid #e8efeb;margin-top:2px;padding-top:2px}
 @keyframes vdUp{from{transform:translateY(24px)}to{transform:none}}
 .vd-top{display:flex;align-items:center;justify-content:space-between;background:linear-gradient(135deg,var(--verde-escuro),var(--verde-med));color:#fff;padding:14px 16px;font-weight:900;font-size:15px;letter-spacing:.3px}
 .vd-x{border:0;background:rgba(255,255,255,.18);color:#fff;width:32px;height:32px;border-radius:50%;font-weight:900}
