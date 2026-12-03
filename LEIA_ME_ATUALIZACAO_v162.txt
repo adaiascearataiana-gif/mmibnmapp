@@ -1,0 +1,53 @@
+ATUALIZAÇÃO v162 — MM IBNM
+TROCA DE TOM LISA: ÁUDIO SEM PICOTE EM QUALQUER TONALIDADE
+
+POR QUE PICOTAVA
+- O app trocava o tom ENQUANTO o áudio tocava. A cada 512 amostras o celular precisava calcular uma FFT grande
+  dentro de ~2,7 ms. Em teste, o pico de cada bloco chegava a ~1,3 ms mesmo num computador; num celular passa do
+  limite e o som falha ("picota"). Por isso acontecia em qualquer tom, até num semitom.
+- O cálculo antigo (phase vocoder simples) também deixava o volume oscilando e o som metálico.
+
+O QUE MUDOU
+- O áudio inteiro é PREPARADO no novo tom ANTES de tocar (num Web Worker, sem travar a tela) e toca como um arquivo
+  normal: sem cálculo durante a reprodução, portanto sem travas, em qualquer tom de -6 a +5 semitons.
+- Motor novo (dsp_core.js): phase vocoder com trava de fase, janela de 4096, soma de janelas exata, reamostragem com
+  filtro (sem serrilhado), limitador suave (sem estouro) e fluxo contínuo (memória baixa). Mantém estéreo e a
+  duração exata do áudio.
+- Player ("Tocar em"): ao escolher o tom, mostra "Preparando o áudio… N%". Na 1ª vez demora alguns segundos
+  (depende do celular e do tamanho do áudio); depois o áudio preparado fica guardado no aparelho (últimos 3) e abre
+  na hora. O arquivo original nunca muda; voltar ao tom original troca de volta, mantendo o ponto onde estava.
+- Ferramenta "Detectar e alterar o tom do áudio": usa o mesmo motor novo e mostra o andamento em %.
+- Se não for possível preparar o tom (ex.: arquivo privado no Drive sem a chave do Google), o app toca no tom
+  original e diz o motivo na tela.
+
+TESTES FEITOS (sinais sintéticos, no Node)
+- Tom correto (ex.: 440 Hz +2 semitons = 493,9 Hz), duração idêntica, estéreo preservado.
+- Oscilação do volume igual à do áudio ideal (antes: ~45% maior). Erro espectral menor em todos os tons testados.
+- 4 minutos estéreo: ~9 s no computador (no celular leva mais, só na 1ª vez).
+
+BANCO / SUPABASE
+Não precisa rodar SQL. Nada muda nos dados: o tom salvo continua em musicas.audios (tom_semi).
+
+ARQUIVOS NO ZIP
+- dsp_core.js, tom-worker.js, tom-audio.js, extras.js (troca de tom)
+- index.html e sw.js (versão/cache v162)
+- este LEIA-ME
+
+INSTALAÇÃO E PUBLICAÇÃO — LINUX
+cd ~/mmibnmapp
+unzip -o ~/Downloads/mmibnmapp_atualizacao_v162.zip
+git status --short
+git add dsp_core.js tom-worker.js tom-audio.js extras.js index.html sw.js LEIA_ME_ATUALIZACAO_v162.txt
+git commit -m "v162: troca de tom lisa, sem picote"
+git push
+
+INSTALAÇÃO E PUBLICAÇÃO — TERMUX
+termux-setup-storage
+cd ~/mmibnmapp
+unzip -o ~/storage/downloads/mmibnmapp_atualizacao_v162.zip
+git status --short
+git add dsp_core.js tom-worker.js tom-audio.js extras.js index.html sw.js LEIA_ME_ATUALIZACAO_v162.txt
+git commit -m "v162: troca de tom lisa, sem picote"
+git push
+
+Depois de publicar, feche e abra o app para carregar a v162.

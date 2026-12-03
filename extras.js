@@ -2319,30 +2319,103 @@ function tomAtual(){
 function auCors(a,m){ if(m==='key'){ if(a.crossOrigin!=='anonymous') a.crossOrigin='anonymous'; } else if(m!=='blob' && a.hasAttribute('crossorigin')) a.removeAttribute('crossorigin'); }
 function tomPodeProcessar(a){ const s=a.currentSrc||a.getAttribute('src')||''; return s.startsWith('blob:') || s.startsWith(location.origin) || (a.crossOrigin==='anonymous' && /googleapis\.com\/drive/.test(s)); }
 
-/* processador que muda o tom em tempo real (phase vocoder) */
-const TOM_WK="/* Processador de \u00e1udio: muda o tom em tempo real sem mudar a velocidade (phase vocoder, S. M. Bernsee) */\nclass IbnmTom extends AudioWorkletProcessor{\n  constructor(){\n    super(); this.r=1; this.port.onmessage=e=>{ const v=+e.data.ratio; if(v>0) this.r=v; };\n    const N=2048; this.N=N; this.OS=4; this.ST=N/4; this.LAT=N-N/4; this.ch=[];\n    this.win=new Float32Array(N); for(let k=0;k<N;k++) this.win[k]=-.5*Math.cos(2*Math.PI*k/N)+.5;\n    this.rev=new Uint32Array(2*N); for(let i=2;i<2*N-2;i+=2){ let j=0; for(let b=2;b<2*N;b<<=1){ if(i&b) j++; j<<=1; } this.rev[i]=j; }\n  }\n  estado(){ const N=this.N, H=N/2+1; return {inF:new Float32Array(N),outF:new Float32Array(N),w:new Float32Array(2*N),lp:new Float32Array(H),sp:new Float32Array(H),acc:new Float32Array(2*N),am:new Float32Array(N),af:new Float32Array(N),sm:new Float32Array(N),sf:new Float32Array(N),ro:this.LAT}; }\n  fft(b,sign){ const N=this.N, n2=2*N, rv=this.rev;\n    for(let i=2;i<n2-2;i+=2){ const j=rv[i]; if(i<j){ let t=b[i]; b[i]=b[j]; b[j]=t; t=b[i+1]; b[i+1]=b[j+1]; b[j+1]=t; } }\n    for(let le=4; le<=n2; le<<=1){ const le2=le>>1; let ur=1, ui=0; const arg=Math.PI/(le2>>1), wr=Math.cos(arg), wi=sign*Math.sin(arg);\n      for(let j=0;j<le2;j+=2){ for(let i=j;i<n2;i+=le){ const p2=i+le2; const tr=b[p2]*ur-b[p2+1]*ui, ti=b[p2]*ui+b[p2+1]*ur; b[p2]=b[i]-tr; b[p2+1]=b[i+1]-ti; b[i]+=tr; b[i+1]+=ti; }\n        const t=ur*wr-ui*wi; ui=ur*wi+ui*wr; ur=t; } } }\n  quadro(s,p){ const N=this.N, H=N/2, OS=this.OS, ST=this.ST, PI=Math.PI, fpb=sampleRate/N, ex=2*PI*ST/N, w=s.w, win=this.win;\n    for(let k=0;k<N;k++){ w[2*k]=s.inF[k]*win[k]; w[2*k+1]=0; }\n    this.fft(w,-1);\n    for(let k=0;k<=H;k++){ const re=w[2*k], im=w[2*k+1]; const mg=2*Math.sqrt(re*re+im*im), ph=Math.atan2(im,re);\n      let t=ph-s.lp[k]; s.lp[k]=ph; t-=k*ex; let q=(t/PI)|0; if(q>=0) q+=q&1; else q-=q&1; t-=PI*q; t=OS*t/(2*PI); s.am[k]=mg; s.af[k]=k*fpb+t*fpb; }\n    s.sm.fill(0); s.sf.fill(0);\n    for(let k=0;k<=H;k++){ const ix=(k*p)|0; if(ix<=H){ s.sm[ix]+=s.am[k]; s.sf[ix]=s.af[k]*p; } }\n    for(let k=0;k<=H;k++){ let t=s.sf[k]; t-=k*fpb; t/=fpb; t=2*PI*t/OS; t+=k*ex; s.sp[k]+=t; const ph=s.sp[k], mg=s.sm[k]; w[2*k]=mg*Math.cos(ph); w[2*k+1]=mg*Math.sin(ph); }\n    for(let k=N+2;k<2*N;k++) w[k]=0;\n    this.fft(w,1);\n    const g=1.52/(H*OS); for(let k=0;k<N;k++) s.acc[k]+=g*win[k]*w[2*k];\n    for(let k=0;k<ST;k++) s.outF[k]=s.acc[k];\n    s.acc.copyWithin(0,ST,ST+N); s.acc.fill(0,N);\n    s.inF.copyWithin(0,ST,N); }\n  process(ins,outs){\n    const inp=ins[0], out=outs[0]; if(!out||!out.length) return true;\n    const p=this.r;\n    for(let c=0;c<out.length;c++){\n      const x=inp&&inp.length? inp[Math.min(c,inp.length-1)] : null, y=out[c];\n      if(!x){ y.fill(0); continue; }\n      if(Math.abs(p-1)<1e-4){ y.set(x); this.ch[c]=null; continue; }\n      const s=this.ch[c]||(this.ch[c]=this.estado()); const L=this.LAT, N=this.N;\n      for(let i=0;i<x.length;i++){ s.inF[s.ro]=x[i]; y[i]=s.outF[s.ro-L]; s.ro++; if(s.ro>=N){ s.ro=L; this.quadro(s,p); } }\n    }\n    return true;\n  }\n}\nregisterProcessor('ibnm-tom', IbnmTom);\n";
-let _tomCtx=null, _tomCtxP=null;
-function tomCtx(){
-  if(_tomCtxP) return _tomCtxP;
-  _tomCtxP=(async()=>{ const C=window.AudioContext||window.webkitAudioContext; if(!C) throw new Error('sem áudio'); const c=new C();
-    if(!c.audioWorklet) throw new Error('sem worklet'); await c.audioWorklet.addModule(URL.createObjectURL(new Blob([TOM_WK],{type:'text/javascript'}))); _tomCtx=c; return c; })();
-  _tomCtxP.catch(()=>{ _tomCtxP=null; });
-  return _tomCtxP;
+/* v162 — TOM LISO: em vez de mudar o tom ENQUANTO toca (o celular precisava calcular tudo em tempo real e o som
+   "picava"), o app PREPARA o áudio inteiro no novo tom antes de tocar (num Web Worker) e então toca como um arquivo
+   normal — sem travas, em qualquer tom. A 1ª vez leva alguns segundos (com andamento na tela); depois o áudio
+   preparado fica guardado no aparelho e abre na hora. O arquivo original nunca muda. */
+const TOM_REND_V='r1', TOM_CACHE='mmibnm-tons', TOM_REND=new Map();   /* chave → {url} (até 3 na memória) */
+let _tomRendando=null;            /* {k,p}: preparo em andamento */
+let _rendW=null, _rendKo=null;
+function tomIdAudio(t){ return DRV_ID(t.au.url)||(t.m.id+'|'+t.i); }
+function tomChaveRend(t,semi){ return tomIdAudio(t)+'|'+semi+'|'+TOM_REND_V; }
+async function tomCacheLe(k){ try{ if(!window.caches) return null; const c=await caches.open(TOM_CACHE); const r=await c.match('https://tom.ibnm/'+encodeURIComponent(k)); return r? await r.blob() : null; }catch(_){ return null; } }
+async function tomCacheGrava(k,blob){ try{ if(!window.caches) return; const c=await caches.open(TOM_CACHE); await c.put('https://tom.ibnm/'+encodeURIComponent(k),new Response(blob,{headers:{'Content-Type':'audio/wav'}}));
+  const ks=await c.keys(); for(let i=0;i<ks.length-3;i++) await c.delete(ks[i]); }catch(_){} }
+function tomRendPoe(k,url){
+  const velho=TOM_REND.get(k); if(velho && velho.url!==url){ try{ URL.revokeObjectURL(velho.url); }catch(_){} }
+  TOM_REND.delete(k); TOM_REND.set(k,{url});
+  const em=document.getElementById('plAudio'), uso=em&&em.getAttribute('src');
+  while(TOM_REND.size>3){ const k0=TOM_REND.keys().next().value, v=TOM_REND.get(k0); TOM_REND.delete(k0); if(v.url!==uso){ try{ URL.revokeObjectURL(v.url); }catch(_){} } }
+}
+/* roda o cálculo num Web Worker (cancela o anterior, se o ADM escolher outro tom no meio) */
+function tomRenderWorker(chs,sr,semi,onProg){
+  return new Promise((ok,ko)=>{
+    if(_rendW){ try{ _rendW.terminate(); }catch(_){} if(_rendKo) _rendKo(new Error('cancelado')); }
+    let w; try{ w=new Worker('tom-worker.js'); }catch(err){ return ko(new Error('este aparelho não consegue processar o áudio')); }
+    _rendW=w; _rendKo=ko;
+    const fim=()=>{ try{ w.terminate(); }catch(_){} if(_rendW===w){ _rendW=null; _rendKo=null; } };
+    w.onmessage=ev=>{ const d=ev.data||{}; if(d.prog){ if(onProg) onProg(d.p); return; } fim(); if(d.ok) ok(d.wav); else ko(new Error(d.erro||'falha ao preparar o tom')); };
+    w.onerror=()=>{ fim(); ko(new Error('falha ao preparar o tom')); };
+    w.postMessage({id:1,cmd:'transporCanais',canais:chs.map(c=>c.buffer),sr,semitons:semi},chs.map(c=>c.buffer));
+  });
+}
+/* põe no player o áudio já preparado, mantendo o ponto e se estava tocando */
+function tomTroca(a,url,k){
+  if(a.getAttribute('src')===url && a._tomK===k) return;
+  const meu=a._tomUrl && a.getAttribute('src')===a._tomUrl;
+  if(!meu) a._tomOrig={src:a.getAttribute('src'),fm:a.dataset.fm,co:a.crossOrigin};
+  const pos=a.currentTime||0, tocando=!a.paused && !a.ended;
+  a._tomUrl=url; a._tomK=k; a._tomSem=0;
+  if(a.hasAttribute('crossorigin')) a.removeAttribute('crossorigin');
+  a.src=url;
+  a.addEventListener('loadedmetadata',function f(){ a.removeEventListener('loadedmetadata',f); try{ if(pos>0.3) a.currentTime=pos; }catch(_){} if(tocando) a.play().catch(()=>{}); });
+}
+/* volta ao arquivo original (tom original ou outro áudio) */
+function tomVoltaOriginal(a){
+  if(!a._tomUrl) return;
+  const estava=a.getAttribute('src')===a._tomUrl, o=a._tomOrig; a._tomUrl=null; a._tomK=null;
+  if(!estava||!o||!o.src) return;
+  const pos=a.currentTime||0, tocando=!a.paused && !a.ended;
+  a.dataset.fm=o.fm||''; if(o.co==='anonymous') a.crossOrigin='anonymous';
+  a.src=o.src;
+  a.addEventListener('loadedmetadata',function f(){ a.removeEventListener('loadedmetadata',f); try{ if(pos>0.3) a.currentTime=pos; }catch(_){} if(tocando) a.play().catch(()=>{}); });
+}
+let _tomErroRend='';
+async function tomRenderiza(t,semi,k,a){
+  if(_tomRendando && _tomRendando.k===k) return;
+  const meu={k,p:0,ult:-1}; _tomRendando=meu; _tomErroRend=''; tomBar();
+  try{
+    let blob=await tomCacheLe(k);
+    if(_tomRendando!==meu) return;                          /* o ADM já escolheu outro tom */
+    if(!blob){
+      const buf=await tomDecodifica(t.au);
+      if(_tomRendando!==meu) return;
+      const sr=buf.sampleRate, n=Math.min(2,buf.numberOfChannels), chs=[];
+      for(let c=0;c<n;c++) chs.push(buf.getChannelData(c).slice());
+      const wav=await tomRenderWorker(chs,sr,semi,p=>{ meu.p=p; const q=Math.floor(p*100); if(q!==meu.ult){ meu.ult=q; tomBar(); } });
+      blob=new Blob([wav],{type:'audio/wav'});
+      tomCacheGrava(k,blob);
+    }
+    const url=URL.createObjectURL(blob); tomRendPoe(k,url);
+    const t2=tomAtual(), el=document.getElementById('plAudio');
+    if(el && t2 && tomChaveRend(t2,tomEfetivo(t2))===k) tomTroca(el,url,k);
+  }catch(err){
+    if(err && err.message==='cancelado') return;            /* o ADM escolheu outro tom: o preparo novo assume */
+    a._tomSem=1; _tomErroRend=String(err&&err.message||err);
+    try{ tomVoltaOriginal(document.getElementById('plAudio')||a); }catch(_){}   /* não deixa o tom antigo tocando com aviso errado */
+  }
+  finally{ if(_tomRendando===meu){ _tomRendando=null; tomBar(); } }
 }
 async function tomAplica(){
   const a=document.getElementById('plAudio'); if(!a) return;
-  const t=tomAtual(); const semi=t? tomEfetivo(t) : 0; const ratio=Math.pow(2,semi/12);
-  if(a._pv){ a._pv.node.port.postMessage({ratio}); if(_tomCtx && _tomCtx.state!=='running' && !a.paused) _tomCtx.resume().catch(()=>{}); a._tomSem=0; tomBar(); return; }
-  if(!semi){ a._tomSem=0; tomBar(); return; }
-  if(!tomPodeProcessar(a)){ a._tomSem=1; tomBar(); return; }
-  try{ const ctx=await tomCtx(); if(a._pv) return tomAplica();
-    const src=ctx.createMediaElementSource(a); const node=new AudioWorkletNode(ctx,'ibnm-tom',{outputChannelCount:[2]});
-    src.connect(node).connect(ctx.destination); a._pv={src,node}; node.port.postMessage({ratio}); a._tomSem=0;
-    if(ctx.state!=='running') ctx.resume().catch(()=>{});
-  }catch(_){ a._tomSem=1; }
-  tomBar();
+  const t=tomAtual(); const semi=t? tomEfetivo(t) : 0;
+  if(!t || !semi){
+    if(_rendW){ try{ _rendW.terminate(); }catch(_){} if(_rendKo) _rendKo(new Error('cancelado')); _rendW=null; _rendKo=null; _tomRendando=null; }
+    tomVoltaOriginal(a); a._tomSem=0; _tomErroRend=''; tomBar(); return;
+  }
+  const k=tomChaveRend(t,semi);
+  if(a._tomUrl && a._tomK===k && a.getAttribute('src')===a._tomUrl){ a._tomSem=0; tomBar(); return; }   /* já está no tom certo */
+  const pronto=TOM_REND.get(k);
+  if(pronto){ tomTroca(a,pronto.url,k); tomBar(); return; }
+  if(a._tomUrl && a.getAttribute('src')!==a._tomUrl) a._tomUrl=null;     /* outro áudio assumiu o player */
+  if(_tomErroRend && a._tomErroK===k) { tomBar(); return; }            /* já tentou e falhou: não insiste a cada toque */
+  a._tomErroK=null;
+  await tomRenderiza(t,semi,k,a);
+  if(a._tomSem) a._tomErroK=k;
 }
-document.addEventListener('play',e=>{ const a=e.target; if(a&&a.id==='plAudio'){ if(_tomCtx&&_tomCtx.state!=='running') _tomCtx.resume().catch(()=>{}); tomAplica(); } },true);
+/* se outro trecho do app trocou o arquivo do player (ex.: terminou de baixar), reaplica o tom */
+document.addEventListener('loadstart',e=>{ const a=e.target; if(a&&a.id==='plAudio') setTimeout(()=>{ if(a._tomUrl && a.getAttribute('src')===a._tomUrl) return; tomAplica(); },0); },true);
+document.addEventListener('play',e=>{ const a=e.target; if(a&&a.id==='plAudio') tomAplica(); },true);
 
 /* barra do tom, logo abaixo do player */
 let _tomPrev=null;   /* prévia do ADM antes de salvar: {k, semi} */
@@ -2359,7 +2432,8 @@ function tomBar(){
     } else {
       const salvo=+au.tom_semi||0, semi=tomEfetivo(t), mudou=semi!==salvo, orig=tomNome(au.tom_pc,au.tom_modo), at=tomNome(au.tom_pc+semi,au.tom_modo), ats=tomNome(au.tom_pc+salvo,au.tom_modo);
       h='<div class="tb-l">🎼 Tom: <b>'+escA(at.pt)+' ('+escA(at.letra)+')</b>'+(semi? ' <span class="tb-o">· original '+escA(orig.letra)+'</span>' : '')+'</div>';
-      if(semi && a._tomSem) h+='<div class="small">⚠️ Neste aparelho está tocando no tom original'+(drvChaveApi()?'':' (falta a 🔑 chave do Google no Painel → Conectividade)')+'.</div>';
+      if(semi && _tomRendando) h+='<div class="small">⏳ Preparando o áudio em <b>'+escA(at.letra)+'</b>… '+Math.round((_tomRendando.p||0)*100)+'% <br>Fica liso, sem travar. Na 1ª vez demora alguns segundos; depois abre na hora.</div>';
+      else if(semi && a._tomSem) h+='<div class="small">⚠️ Neste aparelho está tocando no tom original'+(_tomErroRend? ' — não consegui preparar o tom: '+escA(_tomErroRend) : (drvChaveApi()?'':' (falta a 🔑 chave do Google no Painel → Conectividade)'))+'.</div>';
       if(adm){
         let op=''; for(let s=-6;s<=5;s++){ const n=tomNome(au.tom_pc+s,au.tom_modo); op+='<option value="'+s+'"'+(s===semi?' selected':'')+'>'+escA(n.pt)+' ('+escA(n.letra)+')'+(s? ' · '+(s>0?'+':'')+s+' semitom'+(Math.abs(s)>1?'s':'') : ' · original')+(Math.abs(s)>3?' ⚠️':'')+'</option>'; }
         h+='<div class="tb-r"><label>Tocar em</label><select onchange="tomEscolher(this.value)">'+op+'</select><button class="mini-btn sec" onclick="tomDetectar(1)" title="Analisar de novo">🔎</button></div>';

@@ -277,6 +277,267 @@ function mudarTom(samples, semitons, frameSize, analysisHop){
   return resampleLinear(stretched, ratio, samples.length);
 }
 
+
+/* ============================================================
+   v162 — MOTOR NOVO DE MUDANÇA DE TOM (áudio liso, sem picote)
+   Antes: o tom era trocado em TEMPO REAL, enquanto o áudio tocava. O celular
+   precisa calcular uma FFT grande a cada 512 amostras, tudo dentro de um
+   intervalo de ~2,7 ms por bloco de áudio; quando o celular não dá conta,
+   o som "pica". E o phase vocoder simples (sem trava de fase) soa metálico e
+   com o volume oscilando.
+   Agora: o áudio inteiro é preparado ANTES de tocar (num Web Worker) e depois
+   toca como um arquivo normal — nunca trava. O cálculo usa:
+     • phase vocoder com TRAVA DE FASE (Laroche & Dolson) em janela de 4096;
+     • passo de síntese fixo (soma de janelas exata, sem oscilação de volume);
+     • reamostragem com filtro sinc/Kaiser (sem serrilhado);
+     • limitador suave (sem estouro seco no fim da escala);
+     • fluxo contínuo: memória baixa mesmo em músicas longas;
+     • os 2 canais (L/R) num único FFT: metade do custo, estéreo preservado.
+============================================================ */
+function fftInPlace(re, im, N, cosT, sinT, rev){
+  for (let i = 0; i < N; i++){ const j = rev[i]; if (i < j){ let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
+  /* 1º estágio (len 2) sem multiplicação */
+  for (let i = 0; i < N; i += 2){ const a = re[i], b = re[i + 1], c = im[i], d = im[i + 1]; re[i] = a + b; re[i + 1] = a - b; im[i] = c + d; im[i + 1] = c - d; }
+  for (let len = 4; len <= N; len <<= 1){
+    const half = len >> 1, step = N / len;
+    if (half <= 32){
+      for (let j = 0, k = 0; j < half; j++, k += step){
+        const wr = cosT[k], wi = sinT[k];
+        for (let a = j; a < N; a += len){
+          const b = a + half;
+          const tr = re[b] * wr - im[b] * wi, ti = re[b] * wi + im[b] * wr;
+          re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti;
+        }
+      }
+    } else {
+      for (let i = 0; i < N; i += len){
+        for (let j = 0, k = 0; j < half; j++, k += step){
+          const wr = cosT[k], wi = sinT[k];
+          const a = i + j, b = a + half;
+          const tr = re[b] * wr - im[b] * wi, ti = re[b] * wi + im[b] * wr;
+          re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti;
+        }
+      }
+    }
+  }
+}
+function planoFFT(N){
+  const cosT = new Float64Array(N / 2), sinT = new Float64Array(N / 2), rev = new Uint32Array(N);
+  for (let k = 0; k < N / 2; k++){ cosT[k] = Math.cos(2 * Math.PI * k / N); sinT[k] = -Math.sin(2 * Math.PI * k / N); }
+  const bits = Math.round(Math.log2(N));
+  for (let i = 0; i < N; i++){ let r = 0, x = i; for (let b = 0; b < bits; b++){ r = (r << 1) | (x & 1); x >>= 1; } rev[i] = r; }
+  return { N, cosT, sinT, rev };
+}
+function bessel0(x){ let s = 1, t = 1; for (let k = 1; k < 40; k++){ t *= (x / (2 * k)) * (x / (2 * k)); s += t; if (t < 1e-12 * s) break; } return s; }
+
+/* tabela de reamostragem (sinc com janela Kaiser), com filtro anti-serrilhado quando o áudio é "encurtado" */
+function tabelaReamostra(passo){
+  const P = 1024, T = 10;
+  const fc = Math.min(1, 1 / passo);              /* corte relativo ao Nyquist */
+  const meia = Math.ceil(T / fc);                 /* meia-largura em amostras */
+  const taps = 2 * meia;
+  const tab = new Float32Array(P * taps);
+  const beta = 8.0, i0b = bessel0(beta);
+  for (let ph = 0; ph < P; ph++){
+    const frac = ph / P; let soma = 0;
+    for (let t = 0; t < taps; t++){
+      const x = (t - meia + 1) - frac;            /* distância da amostra t até a posição desejada */
+      const u = x / meia;
+      let w = 0; if (Math.abs(u) < 1) w = bessel0(beta * Math.sqrt(1 - u * u)) / i0b;
+      const a = Math.PI * fc * x;
+      const sinc = Math.abs(a) < 1e-9 ? 1 : Math.sin(a) / a;
+      const v = fc * sinc * w; tab[ph * taps + t] = v; soma += v;
+    }
+    for (let t = 0; t < taps; t++) tab[ph * taps + t] /= soma;
+  }
+  return { tab, P, taps, meia };
+}
+
+/* limitador suave: só age perto do fundo da escala (evita "estouro" seco) */
+function suave(x){ const a = x < 0 ? -x : x; if (a <= 0.92) return x; const y = 0.92 + 0.08 * Math.tanh((a - 0.92) / 0.08); return x < 0 ? -y : y; }
+
+/* canais: array de Float32Array (1 ou 2). sink(blocosPorCanal, n) recebe a saída em blocos. */
+function mudarTomHQCore(canais, sr, semitons, sink, onProgress){
+  const nCh = canais.length, len = canais[0].length;
+  const razao = Math.pow(2, semitons / 12);
+  const N = sr >= 32000 ? 4096 : 2048, Hs = N >> 2;
+  const Ha = Math.max(1, Math.round(Hs / razao));
+  const s = Hs / Ha;                               /* fator real de esticamento (tom final = s; erro < 1 centésimo) */
+  const plano = planoFFT(N), H = N >> 1;
+  const win = new Float64Array(N); for (let i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N);
+  const offA = Math.round(3 * Ha - (N / 2) * (1 / s - 1));
+  const R = tabelaReamostra(s), meia = R.meia, taps = R.taps;
+
+  const re = new Float64Array(N), im = new Float64Array(N);
+  /* espectros de cada canal: atual (X) e anterior (X/Y), só metade positiva */
+  const Xr = [], Xi = [], Pxr = [], Pxi = [], Pyr = [], Pyi = [], Yr = [], Yi = [], acc = [];
+  for (let c = 0; c < nCh; c++){
+    Xr.push(new Float64Array(H + 1)); Xi.push(new Float64Array(H + 1));
+    Pxr.push(new Float64Array(H + 1)); Pxi.push(new Float64Array(H + 1));
+    Pyr.push(new Float64Array(H + 1)); Pyi.push(new Float64Array(H + 1));
+    Yr.push(new Float64Array(H + 1)); Yi.push(new Float64Array(H + 1));
+    acc.push(new Float64Array(N + Hs));
+  }
+  const mag2 = new Float64Array(H + 1), peaks = new Int32Array(H + 1);
+  const cap = Hs * 4 + 2 * taps + 64;
+  const sb = []; for (let c = 0; c < nCh; c++) sb.push(new Float32Array(cap));
+  let sbBase = -(meia + 1), sbLen = meia + 1;     /* sb[0] = estendido na posição sbBase; zeros antes do início */
+  let proxSaida = 0;                              /* próximo índice de saída j */
+  const bloco = []; for (let c = 0; c < nCh; c++) bloco.push(new Float32Array(Hs * 2 + 8));
+  const wr2pi = 2 * Math.PI, norm = 1 / 1.5 / N;
+  const totalEst = len * s + meia + 4;
+  const F = Math.ceil(totalEst / Hs) + 4;
+
+  for (let f = 0; f < F; f++){
+    const pos = f * Ha - offA;
+    /* --- análise (2 canais num único FFT complexo) --- */
+    for (let i = 0; i < N; i++){
+      const p = pos + i; const w = win[i];
+      re[i] = (p >= 0 && p < len) ? canais[0][p] * w : 0;
+      im[i] = (nCh > 1 && p >= 0 && p < len) ? canais[1][p] * w : 0;
+    }
+    fftInPlace(re, im, N, plano.cosT, plano.sinT, plano.rev);
+    if (nCh === 1){ for (let k = 0; k <= H; k++){ Xr[0][k] = re[k]; Xi[0][k] = im[k]; } }
+    else {
+      for (let k = 0; k <= H; k++){
+        const k2 = (N - k) & (N - 1);
+        Xr[0][k] = 0.5 * (re[k] + re[k2]); Xi[0][k] = 0.5 * (im[k] - im[k2]);
+        Xr[1][k] = 0.5 * (im[k] + im[k2]); Xi[1][k] = -0.5 * (re[k] - re[k2]);
+      }
+    }
+    /* --- processamento espectral com trava de fase (por canal) --- */
+    for (let c = 0; c < nCh; c++){
+      const xr = Xr[c], xi = Xi[c], yr = Yr[c], yi = Yi[c];
+      for (let k = 0; k <= H; k++) mag2[k] = xr[k] * xr[k] + xi[k] * xi[k];
+      let np = 0;
+      for (let k = 2; k < H - 1; k++){
+        const m = mag2[k];
+        if (m > mag2[k - 1] && m > mag2[k - 2] && m >= mag2[k + 1] && m >= mag2[k + 2] && m > 1e-12) peaks[np++] = k;
+      }
+      yr.fill(0); yi.fill(0);
+      if (f === 0){
+        for (let k = 1; k < H; k++){ yr[k] = xr[k]; yi[k] = xi[k]; }
+      } else if (np > 0){
+        const pxr = Pxr[c], pxi = Pxi[c], pyr = Pyr[c], pyi = Pyi[c];
+        for (let q = 0; q < np; q++){
+          const p = peaks[q];
+          const lo = q === 0 ? 1 : ((peaks[q - 1] + p) >> 1) + 1;
+          const hi = q === np - 1 ? H - 1 : (p + peaks[q + 1]) >> 1;
+          const phi = Math.atan2(xi[p], xr[p]), phiPrev = Math.atan2(pxi[p], pxr[p]);
+          const psiPrev = Math.atan2(pyi[p], pyr[p]);
+          let d = phi - phiPrev - wr2pi * p * Ha / N;
+          d -= wr2pi * Math.round(d / wr2pi);
+          const psi = psiPrev + (wr2pi * p * Ha / N + d) * s;
+          const th = psi - phi, cr = Math.cos(th), ci = Math.sin(th);
+          for (let k = lo; k <= hi; k++){ yr[k] = xr[k] * cr - xi[k] * ci; yi[k] = xr[k] * ci + xi[k] * cr; }
+        }
+      }
+      Pxr[c].set(xr); Pxi[c].set(xi); Pyr[c].set(yr); Pyi[c].set(yi);
+    }
+    /* --- síntese (IFFT com os 2 canais juntos) --- */
+    re.fill(0); im.fill(0);
+    if (nCh === 1){ for (let k = 1; k < H; k++){ re[k] = Yr[0][k]; im[k] = Yi[0][k]; re[N - k] = Yr[0][k]; im[N - k] = -Yi[0][k]; } }
+    else {
+      for (let k = 1; k < H; k++){
+        const lr = Yr[0][k], li = Yi[0][k], rr = Yr[1][k], ri = Yi[1][k];
+        re[k] = lr - ri; im[k] = li + rr;                 /* Z = L + iR */
+        re[N - k] = lr + ri; im[N - k] = -li + rr;        /* conj(L) + i conj(R) */
+      }
+    }
+    /* IFFT via conjugação */
+    for (let i = 0; i < N; i++) im[i] = -im[i];
+    fftInPlace(re, im, N, plano.cosT, plano.sinT, plano.rev);
+    for (let i = 0; i < N; i++){
+      const w = win[i] * norm;
+      acc[0][i] += re[i] * w;
+      if (nCh > 1) acc[1][i] += -im[i] * w;
+    }
+    /* acc[0..Hs) está pronto: índice esticado (f-3)*Hs .. */
+    if (f >= 3){
+      if (sbLen + Hs > cap){
+        const manter = Math.max(0, Math.floor(proxSaida * s) - meia - 2 - sbBase);
+        for (let c = 0; c < nCh; c++) sb[c].copyWithin(0, manter, sbLen);
+        sbBase += manter; sbLen -= manter;
+      }
+      for (let c = 0; c < nCh; c++){ const a = acc[c], b = sb[c]; for (let i = 0; i < Hs; i++) b[sbLen + i] = a[i]; }
+      sbLen += Hs;
+      /* produz saídas enquanto houver amostras suficientes */
+      let n = 0;
+      while (proxSaida < len){
+        const p = proxSaida * s; const i0 = Math.floor(p);
+        if (i0 + meia + 1 >= sbBase + sbLen) break;
+        const ph = Math.min(R.P - 1, Math.round((p - i0) * R.P) | 0);
+        const ini = i0 - meia + 1 - sbBase, off = ph * taps;
+        for (let c = 0; c < nCh; c++){
+          const b = sb[c]; let sum = 0;
+          for (let t = 0; t < taps; t++) sum += b[ini + t] * R.tab[off + t];
+          bloco[c][n] = suave(sum);
+        }
+        n++; proxSaida++;
+        if (n >= bloco[0].length){ sink(bloco, n); n = 0; }
+      }
+      if (n) sink(bloco, n);
+    }
+    /* desliza acc */
+    for (let c = 0; c < nCh; c++){ const a = acc[c]; a.copyWithin(0, Hs, N + Hs); a.fill(0, N); }
+    if (onProgress && (f & 15) === 0) onProgress(Math.min(1, f / F));
+    if (proxSaida >= len) break;
+  }
+  /* se faltou algo no final (arredondamentos), completa com silêncio */
+  if (proxSaida < len){
+    const resto = len - proxSaida; const z = new Float32Array(Math.min(resto, 8192));
+    const blocos = []; for (let c = 0; c < nCh; c++) blocos.push(z);
+    let r = resto; while (r > 0){ const n = Math.min(r, z.length); sink(blocos, n); r -= n; }
+  }
+  if (onProgress) onProgress(1);
+}
+
+function mudarTomHQ(canais, sr, semitons, onProgress){
+  const len = canais[0].length, nCh = canais.length;
+  if (!semitons) return canais.map(c => c.slice());
+  const saida = []; for (let c = 0; c < nCh; c++) saida.push(new Float32Array(len));
+  let pos = 0;
+  mudarTomHQCore(canais, sr, semitons, function(b, n){ for (let c = 0; c < nCh; c++) saida[c].set(b[c].subarray(0, n), pos); pos += n; }, onProgress);
+  return saida;
+}
+
+/* devolve os canais já com o tom alterado (mesma duração) */
+function mudarTomHQ(canais, sr, semitons, onProgress){
+  const len = canais[0].length, nCh = canais.length;
+  if (!semitons) return canais.map(c => c.slice());
+  const saida = []; for (let c = 0; c < nCh; c++) saida.push(new Float32Array(len));
+  let pos = 0;
+  mudarTomHQCore(canais, sr, semitons, function(b, n){ for (let c = 0; c < nCh; c++) saida[c].set(b[c].subarray(0, n), pos); pos += n; }, onProgress);
+  return saida;
+}
+
+/* devolve direto um WAV 16-bit (1 ou 2 canais), sem guardar cópias em float */
+function mudarTomWAV(canais, sr, semitons, onProgress){
+  const nCh = canais.length, len = canais[0].length;
+  const buffer = new ArrayBuffer(44 + len * nCh * 2), view = new DataView(buffer);
+  writeString(view, 0, 'RIFF'); view.setUint32(4, 36 + len * nCh * 2, true);
+  writeString(view, 8, 'WAVE'); writeString(view, 12, 'fmt ');
+  view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, nCh, true);
+  view.setUint32(24, sr, true); view.setUint32(28, sr * nCh * 2, true);
+  view.setUint16(32, nCh * 2, true); view.setUint16(34, 16, true);
+  writeString(view, 36, 'data'); view.setUint32(40, len * nCh * 2, true);
+  let pos = 0;
+  const grava = function(b, n){
+    for (let i = 0; i < n; i++){
+      for (let c = 0; c < nCh; c++){
+        let v = b[c][i]; v = v > 1 ? 1 : (v < -1 ? -1 : v);
+        view.setInt16(44 + ((pos + i) * nCh + c) * 2, Math.round(v < 0 ? v * 32768 : v * 32767), true);
+      }
+    }
+    pos += n;
+  };
+  if (!semitons){
+    const blk = []; for (let c = 0; c < nCh; c++) blk.push(new Float32Array(8192));
+    for (let p = 0; p < len; p += 8192){ const n = Math.min(8192, len - p); for (let c = 0; c < nCh; c++) for (let i = 0; i < n; i++) blk[c][i] = suave(canais[c][p + i]); grava(blk, n); }
+  } else mudarTomHQCore(canais, sr, semitons, grava, onProgress);
+  return buffer;
+}
+
 /* ---------- WAV encode (PCM 16-bit) ---------- */
 function floatTo16BitPCM(view, offset, input){
   for (let i = 0; i < input.length; i++, offset += 2){
@@ -311,6 +572,7 @@ return {
   fft, ifft, nextPow2, hannWindow, downsample,
   chromaDeAmostras, detectarTomDeChroma, detectarTom, formatarTom, nomeNota,
   phaseVocoderStretch, resampleLinear, mudarTom,
+  mudarTomHQ, mudarTomHQCore, mudarTomWAV,
   encodeWAV,
   NOTA_SH, NOTA_PT, NOTA_PT_B, KS_MAJOR, KS_MINOR
 };

@@ -1,5 +1,5 @@
 /* ============================================================
-   MM IBNM — Detectar e alterar o tom de um áudio (v1.1)
+   MM IBNM — Detectar e alterar o tom de um áudio (v1.2 — v162: motor novo, áudio liso)
    Funciona tanto para áudios de "Músicas" quanto de hinos
    (Cantor Cristão, Harpa, HCC), através de um "alvo":
      {tipo:'musica', id}                 — uma música do repertório
@@ -19,12 +19,14 @@ const e = s => String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt
 
 /* ---------- worker ---------- */
 let _worker = null, _reqId = 0;
-const _pending = {};
+const _pending = {}, _andamento = {};
 function getWorker(){
   if (_worker) return _worker;
   _worker = new Worker('tom-worker.js');
   _worker.onmessage = function(ev){
     const d = ev.data || {};
+    if (d.prog){ const cb = _andamento[d.rid]; if (cb) cb(d.p); return; }   /* v162: andamento do cálculo */
+    delete _andamento[d.id];
     const p = _pending[d.id]; if (!p) return; delete _pending[d.id];
     if (d.ok) p.resolve(d); else p.reject(new Error(d.erro || 'Falha ao processar o áudio.'));
   };
@@ -33,10 +35,11 @@ function getWorker(){
   };
   return _worker;
 }
-function workerCall(cmd, payload, transfer){
+function workerCall(cmd, payload, transfer, onAndamento){
   return new Promise((resolve, reject) => {
     const id = ++_reqId;
     _pending[id] = { resolve, reject };
+    if (onAndamento) _andamento[id] = onAndamento;
     try{ getWorker().postMessage(Object.assign({ id, cmd }, payload), transfer || []); }
     catch(err){ delete _pending[id]; reject(err); }
   });
@@ -228,11 +231,11 @@ function mostrarResultado(det){
     '<div id="tfProgresso" class="small" style="margin-top:8px"></div>';
 }
 
-async function obterBlobTransposto(estado, semitons, btnStatus){
+async function obterBlobTransposto(estado, semitons, btnStatus, onAndamento){
   if (estado.cacheBlob && estado.cacheBlob.semitons === semitons) return estado.cacheBlob.blob;
   if (btnStatus) btnStatus.textContent = '⏳ Processando…';
   const copy = estado.samples.slice();
-  const r = await workerCall('transpor', { samples: copy.buffer, sr: estado.sr, semitons: semitons }, [copy.buffer]);
+  const r = await workerCall('transpor', { samples: copy.buffer, sr: estado.sr, semitons: semitons }, [copy.buffer], onAndamento);
   const blob = new Blob([r.wav], { type:'audio/wav' });
   estado.cacheBlob = { semitons, blob };
   if (btnStatus) btnStatus.textContent = '▶ Tocar';
@@ -244,7 +247,9 @@ window.tfTocar = async function(){
   const sel = document.getElementById('tfAlvo'); const semitons = sel ? +sel.value : 0;
   const btn = document.getElementById('tfPlayBtn');
   try{
-    const blob = await obterBlobTransposto(estado, semitons, btn);
+    const prog0 = document.getElementById('tfProgresso');
+    const blob = await obterBlobTransposto(estado, semitons, btn, p=>{ if (btn) btn.textContent = '⏳ Preparando… '+Math.round(p*100)+'%'; });
+    if (prog0) prog0.textContent = '';
     const url = URL.createObjectURL(blob);
     const info = alvoInfo(estado.alvo);
     const nomeFaixa = estado.nome + (semitons ? ' (tom alterado)' : ' (tom original)');
@@ -261,8 +266,8 @@ window.tfSalvar = async function(){
   const prog = document.getElementById('tfProgresso');
   const info = alvoInfo(estado.alvo);
   try{
-    if (prog) prog.textContent = '⏳ Processando áudio…';
-    const blob = await obterBlobTransposto(estado, semitons);
+    if (prog) prog.textContent = '⏳ Processando áudio… 0%';
+    const blob = await obterBlobTransposto(estado, semitons, null, p=>{ if (prog) prog.textContent = '⏳ Processando áudio… '+Math.round(p*100)+'%'; });
     const nomeBase = estado.nome.replace(/\.[^.]+$/,'');
     const nomeFinal = semitons===0 ? nomeBase+' (reprocessado)' : (nomeBase+' — Tom '+nomeTom);
     const temDrive = typeof driveOk==='function' && driveOk();
