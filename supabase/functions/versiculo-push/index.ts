@@ -58,8 +58,7 @@ Deno.serve(async (req) => {
   });
   if (authError || authorized !== true) return json({ error: "unauthorized" }, 401);
 
-  // Lê assinaturas antes de reservar um horário. Assim, uma falha de leitura
-  // não consome o evento; a próxima execução do cron poderá tentar novamente.
+  // Read subscriptions before claiming a schedule slot. A read failure does not consume the event.
   const { data: subscriptions, error: subsError } = await db
     .from("push_subs")
     .select("endpoint,sub,prefs");
@@ -72,8 +71,10 @@ Deno.serve(async (req) => {
   let pendentes = 0;
   for (const event of (items ?? []) as AgendaItem[]) {
     const payload = JSON.stringify({
-      title: "📖 Versículo do momento",
-      body: `${event.texto}\n— ${event.livro_nome} ${event.capitulo}:${event.numero}`,
+      // Keep the reference first so it remains visible in Android's compact notification layout.
+      title: `📖 ${event.livro_nome} ${event.capitulo}:${event.numero}`,
+      // The complete verse stays in the body; tapping opens the full in-app verse card with reference.
+      body: event.texto,
       tag: "ibnm-versiculo",
       link: `versiculo:${event.livro_num}:${event.capitulo}:${event.numero}`,
       id: `versiculo-${event.event_id}`,
@@ -84,8 +85,7 @@ Deno.serve(async (req) => {
     );
 
     if (!eligible.length) {
-      // Sem inscrição ativa ou com a categoria desligada: não acumula avisos
-      // antigos para enviar em lote se alguém se inscrever depois.
+      // Do not accumulate old verses for someone who subscribes later.
       try {
         await finalizar(event, true);
       } catch (_) {
@@ -109,7 +109,7 @@ Deno.serve(async (req) => {
           try {
             await db.from("push_subs").delete().eq("endpoint", sub.endpoint);
           } catch (_) {
-            // A assinatura inválida não deve impedir o envio aos demais aparelhos.
+            // An invalid subscription must not block delivery to other devices.
           }
         } else {
           transientErrors++;
@@ -117,8 +117,7 @@ Deno.serve(async (req) => {
       }
     }));
 
-    // Entrega parcial basta para considerar o horário concluído; falha total
-    // temporária tenta novamente, com limite definido no banco.
+    // A partial delivery completes the slot; total transient failure gets retried by the database.
     const success = successes > 0 || transientErrors === 0;
     try {
       await finalizar(event, success);
@@ -129,5 +128,9 @@ Deno.serve(async (req) => {
     }
   }
 
-  return json({ horarios_processados: (items ?? []).length, notificacoes_entregues: enviados, para_tentar_novamente: pendentes });
+  return json({
+    horarios_processados: (items ?? []).length,
+    notificacoes_entregues: enviados,
+    para_tentar_novamente: pendentes,
+  });
 });

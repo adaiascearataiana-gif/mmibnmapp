@@ -1,5 +1,5 @@
 /* Service Worker - Ministério de Música IBNM */
-const CACHE = 'mmibnm-v159';
+const CACHE = 'mmibnm-v161';
 const CORE = [
   './',
   './index.html',
@@ -38,8 +38,7 @@ const CORE = [
   './apple-touch-icon.png',
   './favicon-32.png',
   './badge-96.png',
-  './notif-icon-192.png',
-  './notif-fundo.jpg'
+  './notif-icon-192.png'
 ];
 
 self.addEventListener('install', function (e) {
@@ -136,9 +135,9 @@ self.addEventListener('fetch', function (e) {
    do app (notif-icon-192.png) e o selo da barra de status (badge-96.png)
    — em URL absoluta (a partir da própria origem do app), pra nunca
    depender de interpretação de caminho relativo e nunca ficar sem ícone.
-   A IMAGEM de fundo (notif-fundo.jpg) é só pro "Versículo do momento"
-   (tag 'ibnm-versiculo') — escala, financeiro, avisos do ADM etc. NÃO
-   usam essa imagem, só o ícone normal do app. */
+   O "Versículo do momento" não usa imagem grande, para reservar mais
+   espaço de texto; o livro e a referência seguem no título. Escala,
+   financeiro e avisos do ADM usam só o ícone normal do app. */
 function mostraAviso(d) {
   var base = self.registration.scope; // ex.: https://meusite.com/
   var abs = function (nome) { return new URL(nome, base).href; };
@@ -149,7 +148,6 @@ function mostraAviso(d) {
     tag: d.id ? 'ibnm-' + d.id : (d.tag || undefined), renotify: ehVersiculo ? false : true, vibrate: [80, 40, 80],
     data: { link: d.link || '' }
   };
-  if (ehVersiculo) opts.image = abs('notif-fundo.jpg');
   return self.registration.showNotification(d.title || 'Ministério de Música IBNM', opts);
 }
 self.addEventListener('push', function (e) {

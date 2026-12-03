@@ -1,0 +1,36 @@
+ATUALIZAÇÃO v161 — MM IBNM
+VÁRIOS ÁUDIOS NA MESMA VOZ + OBSERVAÇÃO INDIVIDUAL
+
+LINK DO ZIP v161 NO CHAT:
+sandbox:/home/user/mmibnmapp_atualizacao_v161.zip
+
+O QUE MUDOU
+- Agora é possível salvar vários áudios em PRINCIPAL, BACK 1 ou BACK 2. Cada salvamento é acrescentado à lista, sem substituir os anteriores.
+- Cada áudio novo tem seu próprio campo de observação (opcional, até 600 caracteres). A observação fica salva junto daquele áudio e aparece na lista; quando alguém é marcado, também acompanha a notificação.
+- Cada registro tem seus próprios cantores, reprodução, remoção e botão para detectar BPM/compasso/tom.
+- Continua possível salvar apenas a marcação de quem vai cantar, sem anexar arquivo.
+- Áudios antigos são preservados; os que não têm observação aparecem como “Sem observação registrada”.
+
+BANCO / SUPABASE
+Não precisa rodar SQL nem alterar tabelas: a observação é salva no JSON já existente em musicas.audios. A Edge Function versiculo-push não mudou nesta versão; sua fonte da v160 está no ZIP para manter o repositório sincronizado, e ela já está publicada no Supabase.
+
+ARQUIVOS NO ZIP
+- vozes.js (nova função)
+- index.html e sw.js (versão/cache v161)
+- culto.js e avisos.js (mantêm as correções v158–v160)
+- supabase/functions/versiculo-push/index.ts (fonte já implantada na v160)
+- este LEIA-ME
+
+INSTALAÇÃO E PUBLICAÇÃO PELO TERMUX
+Baixe o ZIP deste chat para Downloads e execute:
+
+termux-setup-storage
+cd ~/mmibnmapp
+unzip -o ~/storage/downloads/mmibnmapp_atualizacao_v161.zip
+git status --short
+git add vozes.js culto.js avisos.js index.html sw.js supabase/functions/versiculo-push/index.ts LEIA_ME_ATUALIZACAO_v161.txt
+git commit -m "v161: varios audios por voz com observacao"
+git push
+
+Se o Termux disser que “unzip” não existe, rode: pkg install unzip -y
+Depois da publicação, feche e abra o app novamente para carregar a versão/cache v161.

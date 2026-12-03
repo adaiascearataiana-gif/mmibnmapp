@@ -1,11 +1,12 @@
 /* ============================================================
-   MM IBNM — Avisos e notificações (v0.6.0)
+   MM IBNM — Avisos e notificações (v0.6.1)
    - tocar na notificação abre a página dela (escala, playlist, música...)
    - avisos do ADM em janela (popup) com X para fechar
    - sons de notificação (o usuário escolhe)
    - aniversários: avisa todos no dia
    - escala: aviso prioritário na segunda 00:01 (esta semana)
      e aviso 1 semana antes (próxima semana)
+   - devocional: alerta com Salmos 96:1 e aplicação ao louvor
    - confirmação de presença: só para os ADM
 ============================================================ */
 (function(){
@@ -13,8 +14,51 @@
 const e = s => String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sem = s => String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const $id = id => document.getElementById(id);
+const DEVOCIONAL = Object.freeze({
+  referencia:'Salmos 96:1',
+  texto:'Cantai ao SENHOR uma nova canção; cantai ao SENHOR toda a terra.',
+  aplicacao:'A música não é apresentação: voz e instrumentos servem para conduzir a igreja a adorar a Deus com sinceridade.'
+});
+function funcaoDevocional(funcoes){
+  return String(funcoes||'').split(/\s*,\s*/).some(x=>sem(x).trim()==='devocional');
+}
+function textoNotaDevocional(){
+  return '\n\n📖 Palavra para o devocional: “'+DEVOCIONAL.texto+'” ('+DEVOCIONAL.referencia+').\n🎵 Aplicação: '+DEVOCIONAL.aplicacao;
+}
+function htmlNotaDevocional(){
+  return '<div class="av-dev"><b>📖 Observação para o devocional</b><div class="av-dev-txt">“'+e(DEVOCIONAL.texto)+'” <strong>('+e(DEVOCIONAL.referencia)+')</strong></div><small>🎵 Aplicação: '+e(DEVOCIONAL.aplicacao)+'</small></div>';
+}
 const temNuvem = () => typeof sb!=='undefined' && !!sb;
 const eu = () => (typeof usuarioAtual==='function' && usuarioAtual()) || null;
+
+/* v154 — DEDUPE: evita que um toque repetido ou um reenvio em poucos segundos
+   crie dois avisos iguais; também compacta duplicatas antigas na exibição. */
+const JANELA_DUPLICATA_MS=120000;
+function hashAviso(s){ let h=2166136261; s=String(s||''); for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619); } return (h>>>0).toString(36); }
+function assinaturaAviso(email,n){ return [String(email||'').trim().toLowerCase(),String(n.ic||''),sem(n.titulo||''),sem(n.corpo||'').replace(/\s+/g,' ').trim()].join('|'); }
+function chaveLocalAviso(email,n){ return 'ibnm_aviso_dedupe_'+hashAviso(assinaturaAviso(email,n)); }
+function instanteAviso(n){ const t=Date.parse(n&&n.data||''); return Number.isFinite(t)?t:0; }
+function avisoJaRecente(email,n){
+  const agora=Date.now(), chave=chaveLocalAviso(email,n);
+  try{ const anterior=Number(localStorage.getItem(chave)||0); if(anterior && Math.abs(agora-anterior)<JANELA_DUPLICATA_MS) return true; }catch(_){}
+  const sig=assinaturaAviso(email,n), lista=(DB.notificacoes&&DB.notificacoes[email])||[];
+  return lista.some(x=>assinaturaAviso(email,x)===sig && instanteAviso(x) && Math.abs(agora-instanteAviso(x))<JANELA_DUPLICATA_MS);
+}
+function lembrarAviso(email,n){ try{ localStorage.setItem(chaveLocalAviso(email,n),String(Date.now())); }catch(_){} }
+function deduplicarAvisos(lista){
+  const ordenada=(lista||[]).slice().sort((a,b)=>instanteAviso(b)-instanteAviso(a)), saida=[];
+  ordenada.forEach(n=>{
+    const sig=assinaturaAviso('',n), t=instanteAviso(n);
+    const i=saida.findIndex(x=>{
+      if(assinaturaAviso('',x)!==sig) return false;
+      const tx=instanteAviso(x);
+      return t&&tx ? Math.abs(t-tx)<JANELA_DUPLICATA_MS : (!!n.data && String(n.data)===String(x.data));
+    });
+    if(i<0) saida.push(n);
+    else if(saida[i].lida && !n.lida) saida[i].lida=false;
+  });
+  return saida;
+}
 
 /* ================= LINKS ================= */
 function linkPadrao(titulo,corpo){
@@ -58,23 +102,37 @@ async function inserir(rows){
 }
 function local(email,n){ email=(email||'').toLowerCase(); if(!DB.notificacoes[email]) DB.notificacoes[email]=[]; DB.notificacoes[email].unshift(Object.assign({id:'tmp'+Date.now()+Math.random(),lida:false},n)); }
 window.notificar=notificar=function(email,ic,titulo,corpo,opts){
-  opts=opts||{}; const now=new Date().toISOString(); const link=opts.link||linkPadrao(titulo,corpo); const popup=!!opts.popup;
-  local(email,{ic,titulo,corpo,data:now,link,popup});
-  inserir([{destino_email:(email||'').toLowerCase(),ic,titulo,corpo,data:now,lida:false,link,popup}]);
+  opts=opts||{}; email=(email||'').trim().toLowerCase(); if(!email) return Promise.resolve({error:null,duplicate:true});
+  const now=new Date().toISOString(), link=opts.link||linkPadrao(titulo,corpo), popup=!!opts.popup;
+  const aviso={ic,titulo,corpo,data:now,link,popup};
+  if(avisoJaRecente(email,aviso)) return Promise.resolve({error:null,duplicate:true});
+  lembrarAviso(email,aviso); local(email,aviso);
+  return inserir([{destino_email:email,ic,titulo,corpo,data:now,lida:false,link,popup}]);
 };
 window.notificarTodos=notificarTodos=function(ic,titulo,corpo,filtro,opts){
-  opts=opts||{}; const now=new Date().toISOString(); const link=opts.link||linkPadrao(titulo,corpo); const popup=!!opts.popup;
-  const alvos=(DB.usuarios||[]).filter(u=>!filtro||filtro(u));
-  alvos.forEach(u=>local(u.email,{ic,titulo,corpo,data:now,link,popup}));
-  return inserir(alvos.map(u=>({destino_email:(u.email||'').toLowerCase(),ic,titulo,corpo,data:now,lida:false,link,popup})));
+  opts=opts||{}; const now=new Date().toISOString(), link=opts.link||linkPadrao(titulo,corpo), popup=!!opts.popup;
+  const vistos=new Set(), alvos=[];
+  (DB.usuarios||[]).forEach(u=>{
+    if(!u || (filtro&&!filtro(u))) return;
+    const email=(u.email||'').trim().toLowerCase(); if(!email||vistos.has(email)) return; vistos.add(email);
+    const aviso={ic,titulo,corpo,data:now,link,popup};
+    if(avisoJaRecente(email,aviso)) return;
+    lembrarAviso(email,aviso); alvos.push(email);
+  });
+  alvos.forEach(email=>local(email,{ic,titulo,corpo,data:now,link,popup}));
+  return inserir(alvos.map(email=>({destino_email:email,ic,titulo,corpo,data:now,lida:false,link,popup})));
 };
 /* carregar com link/popup */
 if(typeof cloudNotif==='function'){
   window.cloudNotif=cloudNotif=async function(){
     if(typeof _sessaoEmail==='undefined'||!_sessaoEmail) return;
     const {data}=await sb.from('notificacoes').select('*').eq('destino_email',_sessaoEmail).order('data',{ascending:false}).limit(200);
-    DB.notificacoes[_sessaoEmail]=(data||[]).map(n=>({id:n.id,ic:n.ic,titulo:n.titulo,corpo:n.corpo,data:n.data,lida:!!n.lida,link:n.link||'',popup:!!n.popup}));
+    DB.notificacoes[_sessaoEmail]=deduplicarAvisos((data||[]).map(n=>({id:n.id,ic:n.ic,titulo:n.titulo,corpo:n.corpo,data:n.data,lida:!!n.lida,link:n.link||'',popup:!!n.popup})));
   };
+}
+if(typeof window.atualizaBadge==='function'){
+  const _badgeDedupe=window.atualizaBadge;
+  window.atualizaBadge=function(){ const u=eu(); if(u&&DB.notificacoes) DB.notificacoes[u.email]=deduplicarAvisos(DB.notificacoes[u.email]||[]); return _badgeDedupe.apply(this,arguments); };
 }
 async function marcarLida(id){
   const u=eu(); if(!u) return; const n=(DB.notificacoes[u.email]||[]).find(x=>x.id===id); if(n) n.lida=true;
@@ -84,16 +142,17 @@ async function marcarLida(id){
 
 /* aviso único: o servidor garante que cada aviso sai uma vez só (mesmo com vários celulares abrindo o app) */
 let _rpcOk=null;
-async function avisoUnico(chave,emails,ic,titulo,corpo,link,popup){
-  emails=[...new Set(emails.map(x=>(x||'').toLowerCase()).filter(Boolean))]; if(!emails.length) return false;
+async function avisoUnico(chave,emails,ic,titulo,corpo,link,popup,permitirNaoAdm){
+  emails=[...new Set((emails||[]).map(x=>(x||'').toLowerCase()).filter(Boolean))]; if(!emails.length) return false;
   if(temNuvem() && _rpcOk!==false){
     const {data,error}=await sb.rpc('enviar_aviso',{p_chave:chave,p_emails:emails,p_ic:ic,p_titulo:titulo,p_corpo:corpo,p_link:link||'',p_popup:!!popup});
     if(!error){ _rpcOk=true; if(data===true){ const me=(eu()||{}).email; if(emails.includes(me)) local(me,{ic,titulo,corpo,data:new Date().toISOString(),link,popup}); } return data===true; }
     _rpcOk=false;
   }
-  /* sem a função no banco (SQL seção 11 não rodada): só o ADM envia, e cada aparelho lembra o que já mandou */
-  if(!(window.ehAdminReal? ehAdminReal() : ehAdmin())) return false;
-  const k='ibnm_aviso_'+chave; if(localStorage.getItem(k)) return false; localStorage.setItem(k,'1');
+  /* sem a função no banco (SQL seção 11 não rodada): notificações automáticas
+     ficam restritas ao ADM; respostas de presença podem usar o fallback seguro. */
+  if(!permitirNaoAdm && !(window.ehAdminReal? ehAdminReal() : ehAdmin())) return false;
+  const k='ibnm_aviso_'+chave; try{ if(localStorage.getItem(k)) return false; localStorage.setItem(k,'1'); }catch(_){}
   const now=new Date().toISOString();
   emails.forEach(m=>local(m,{ic,titulo,corpo,data:now,link,popup}));
   await inserir(emails.map(m=>({destino_email:m,ic,titulo,corpo,data:now,lida:false,link,popup})));
@@ -148,7 +207,7 @@ window.abrirNotif=function(id){
 };
 if(typeof ROTAS!=='undefined'){
   ROTAS.notificacoes=function(){
-    const u=eu(); const lista=DB.notificacoes[u.email]||[];
+    const u=eu(); const lista=deduplicarAvisos(DB.notificacoes[u.email]||[]); DB.notificacoes[u.email]=lista;
     const html='<div class="page"><div class="page-ttl">🔔 Notificações</div>'+
       ((window.ehAdmin&&ehAdmin())?'<button class="mini-btn" style="margin-bottom:12px" onclick="modalAviso()">📣 Enviar aviso aos membros</button>':'')+
       (lista.length? lista.map(n=>{ const l=linkDe(n); return '<div class="notif-item av-it '+(n.lida?'':'unread')+'" role="button" tabindex="0" onclick="abrirNotif(\''+e(n.id)+'\')"><div class="ni-ic">'+e(n.ic||'🔔')+'</div><div style="flex:1;min-width:0"><div class="ni-t">'+e(n.titulo)+'</div><div class="ni-b">'+e(n.corpo)+'</div><div class="ni-dt">'+fmtDataHora(n.data)+(l?' · <span class="av-lk">'+e(nomeLink(l))+' ›</span>':'')+'</div></div></div>'; }).join('')
@@ -181,7 +240,7 @@ function proximo(){
   const gob=bg.querySelector('.av-go'); if(gob) gob.onclick=()=>{ fechar(); abrirLinkNotif(l); };
   const obs=new MutationObserver(()=>{ if(!bg.isConnected){ obs.disconnect(); if(mostrando){ mostrando=false; marcarLida(n.id); setTimeout(proximo,250); } } }); obs.observe(document.body,{childList:true});
 }
-function popupsPendentes(){ const u=eu(); if(!u) return; (DB.notificacoes[u.email]||[]).filter(n=>n.popup&&!n.lida).slice().reverse().forEach(n=>mostrarPopup(n)); }
+function popupsPendentes(){ const u=eu(); if(!u) return; const lista=deduplicarAvisos(DB.notificacoes[u.email]||[]); DB.notificacoes[u.email]=lista; lista.filter(n=>n.popup&&!n.lida).slice().reverse().forEach(n=>mostrarPopup(n)); }
 
 /* ================= NOVAS NOTIFICAÇÕES: som + popup + aviso do sistema ================= */
 let conhecidas=null;
@@ -244,18 +303,27 @@ if(typeof ROTAS!=='undefined' && ROTAS.admin){
 
 /* ================= PRESENÇA: só os ADM recebem ================= */
 if(typeof confirmarPresenca==='function'){
+  let _presencaEmEnvio=false;
   window.confirmarPresenca=confirmarPresenca=async function(status){
     const u=eu(); if(!u) return;
-    const obs=(($id('presObs')&&$id('presObs').value)||'').trim(); const semana=semanaISO();
-    const row={user_id:_sessaoId,semana,email:u.email,nome:u.nome,status,obs,updated_at:new Date().toISOString()};
-    const {error}=await sb.from('presencas').upsert(row,{onConflict:'user_id,semana'});
-    if(error) return toast('Erro: '+error.message);
-    if(!DB.presencas) DB.presencas={}; DB.presencas[u.email]=row;
-    const txt=u.nome+(status==='confirmado'?' confirmou presença na escala desta semana.':' avisou que NÃO poderá participar nesta semana.')+(obs?' Obs.: '+obs:'');
-    notificarTodos(status==='confirmado'?'✅':'❌','Presença na escala',txt,x=>x.admin && x.email!==u.email,{link:'go:escala'});
-    toast(status==='confirmado'?'Presença confirmada! 🙌':'Avisamos que você não poderá. Obrigado por avisar!');
-    const p=$id('avEscala'); if(p){ p.remove(); setTimeout(proximo,200); }
-    go('escala');
+    if(_presencaEmEnvio) return;
+    _presencaEmEnvio=true;
+    try{
+      const obs=(($id('presObs')&&$id('presObs').value)||'').trim(); const semana=semanaISO();
+      const row={user_id:_sessaoId,semana,email:u.email,nome:u.nome,status,obs,updated_at:new Date().toISOString()};
+      const {error}=await sb.from('presencas').upsert(row,{onConflict:'user_id,semana'});
+      if(error) return toast('Erro: '+error.message);
+      if(!DB.presencas) DB.presencas={}; DB.presencas[u.email]=row;
+      const ic=status==='confirmado'?'✅':'❌', titulo='Presença na escala';
+      const txt=u.nome+(status==='confirmado'?' confirmou presença na escala desta semana.':' avisou que NÃO poderá participar nesta semana.')+(obs?' Obs.: '+obs:'');
+      const emails=[...new Set((DB.usuarios||[]).filter(x=>x.admin && (x.email||'').toLowerCase()!==String(u.email||'').toLowerCase()).map(x=>(x.email||'').toLowerCase()).filter(Boolean))];
+      const chave='presenca:'+semana+':'+(_sessaoId||u.id||u.email)+':'+status+':'+hashAviso(obs);
+      if(emails.length){ try{ await avisoUnico(chave,emails,ic,titulo,txt,'go:escala',false,true); }catch(err){ try{ console.warn('Aviso de presença não enviado:',err); }catch(_){} } }
+      toast(status==='confirmado'?'Presença confirmada! 🙌':'Avisamos que você não poderá. Obrigado por avisar!');
+      const p=$id('avEscala'); if(p){ p.remove(); setTimeout(proximo,200); }
+      go('escala');
+    }catch(err){ toast('Erro: '+(err.message||err)); }
+    finally{ _presencaEmEnvio=false; }
   };
 }
 
@@ -266,13 +334,24 @@ function textoEscala(i,u){
   return {quando: info? (info.dia?info.dia+', ':'')+info.data+' · '+info.evento : '', funcoes: cols.join(', ')};
 }
 async function enviarAvisosEscala(){
-  if(!window.__escIdxSemana) return 0; const seg=semanaISO(); let n=0;
+  if(!window.__escIdxSemana) return 0;
+  const seg=semanaISO();
+  const proxSeg=(()=>{ const d=new Date(seg+'T12:00:00'); d.setDate(d.getDate()+7); return d.toISOString().slice(0,10); })();
+  let n=0;
   const i0=__escIdxSemana(0), i1=__escIdxSemana(1);
   for(const u of (DB.usuarios||[])){
-    if(i0>=0 && colsDoUsuarioNaLinha(escalaAtiva().linhas[i0],u).length){ const t=textoEscala(i0,u);
-      if(await avisoUnico('escala:'+seg+':'+u.id,[u.email],'📍','Você está na escala desta semana',(t.quando?t.quando+' — ':'')+'Função: '+t.funcoes+'. Confirme sua presença no app.','go:escala',false)) n++; }
-    if(i1>=0 && colsDoUsuarioNaLinha(escalaAtiva().linhas[i1],u).length){ const t=textoEscala(i1,u);
-      if(await avisoUnico('escala-prox:'+seg+':'+u.id,[u.email],'📅','Você está na escala da próxima semana',(t.quando?t.quando+' — ':'')+'Função: '+t.funcoes+'. Já vá se preparando!','go:escala',false)) n++; }
+    if(i0>=0 && colsDoUsuarioNaLinha(escalaAtiva().linhas[i0],u).length){
+      const t=textoEscala(i0,u), dev=funcaoDevocional(t.funcoes);
+      const corpo=(t.quando?t.quando+' — ':'')+'Função: '+t.funcoes+'. Confirme sua presença no app.'+(dev?textoNotaDevocional():'');
+      const chave=dev?'escala-devocional:'+seg+':'+u.id:'escala:'+seg+':'+u.id;
+      if(await avisoUnico(chave,[u.email],dev?'📖':'📍','Você está na escala desta semana',corpo,'go:escala',false)) n++;
+    }
+    if(i1>=0 && colsDoUsuarioNaLinha(escalaAtiva().linhas[i1],u).length){
+      const t=textoEscala(i1,u), dev=funcaoDevocional(t.funcoes);
+      const corpo=(t.quando?t.quando+' — ':'')+'Função: '+t.funcoes+'. Já vá se preparando!'+(dev?textoNotaDevocional():'');
+      const chave=dev?'escala-devocional:'+proxSeg+':'+u.id:'escala-prox:'+seg+':'+u.id;
+      if(await avisoUnico(chave,[u.email],dev?'📖':'📅','Você está na escala da próxima semana',corpo,'go:escala',false)) n++;
+    }
   }
   return n;
 }
@@ -284,10 +363,10 @@ function popupEscala(){
   const l=escalaAtiva().linhas[i]; if(!colsDoUsuarioNaLinha(l,u).length) return;
   if(typeof minhaPresenca==='function' && minhaPresenca()) return;
   const k='ibnm_esc_pop_'+u.email+'_'+semanaISO()+'_'+new Date().toDateString(); if(localStorage.getItem(k)) return;
-  const t=textoEscala(i,u);
+  const t=textoEscala(i,u), notaDev=funcaoDevocional(t.funcoes)?htmlNotaDevocional():'';
   const bg=document.createElement('div'); bg.className='av-bg'; bg.id='avEscala';
   bg.innerHTML='<div class="av-card esc" role="dialog" aria-modal="true"><button class="av-x" aria-label="Fechar">✕</button><div class="av-ic">📍</div><div class="av-tt">Você está na escala desta semana</div>'+
-    '<div class="av-tx"><b>'+e(t.quando)+'</b><br>Função: <b>'+e(t.funcoes)+'</b></div>'+
+    '<div class="av-tx"><b>'+e(t.quando)+'</b><br>Função: <b>'+e(t.funcoes)+'</b></div>'+notaDev+
     '<div class="av-bt"><button class="btn btn-primary" onclick="confirmarPresenca(\'confirmado\')">✅ Vou participar</button><button class="btn btn-dark" onclick="confirmarPresenca(\'ausente\')">❌ Não poderei</button></div>'+
     '<button class="av-lnk" onclick="document.getElementById(\'avEscala\').remove();go(\'escala\')">Ver a escala completa ›</button></div>';
   document.body.appendChild(bg);
@@ -394,7 +473,11 @@ const css=`
 .av-bg{position:fixed;inset:0;z-index:10500;background:rgba(5,25,18,.55);display:flex;align-items:center;justify-content:center;padding:20px;animation:avIn .18s ease}
 @keyframes avIn{from{opacity:0}to{opacity:1}}
 .av-card{position:relative;width:100%;max-width:420px;background:#fff;border-radius:20px;padding:26px 20px 18px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.35);color:var(--verde-escuro)}
-.av-card.esc{border-top:6px solid var(--dourado)}
+.av-card.esc{border-top:6px solid var(--dourado);max-height:calc(100vh - 40px);max-height:calc(100dvh - 40px);overflow-y:auto}
+.av-dev{margin:10px 0 8px;padding:11px 12px;border:1px solid #ecd986;border-radius:12px;background:#fff8dc;text-align:left;color:#314c3e}
+.av-dev b{display:block;margin-bottom:5px;color:#6d5600;font-size:13px}
+.av-dev-txt{font-size:13px;line-height:1.45}
+.av-dev small{display:block;margin-top:6px;color:#53685c;font-size:12px;line-height:1.45}
 .av-x{position:absolute;top:10px;right:10px;width:40px;height:40px;border-radius:50%;border:0;background:#eef3f0;font-size:18px;font-weight:800;color:#456}
 .av-ic{font-size:44px;line-height:1}
 .av-tt{font-size:19px;font-weight:900;margin:8px 0 6px}
