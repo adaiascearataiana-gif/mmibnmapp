@@ -1,0 +1,25 @@
+ATUALIZAÇÃO v159 — MM IBNM
+TÍTULO FIXO NOS PRINTS DO SETLIST SEMANAL
+
+LINK DO ZIP v159 NO CHAT:
+sandbox:/home/user/mmibnmapp_atualizacao_v159.zip
+
+ALTERAÇÃO
+Nos prints do SETLIST semanal, o título agora é sempre “SETLIST DA SEMANA”, mesmo quando o conteúdo é da próxima semana. A faixa de datas continua mostrando o período correto. O destaque dourado com ícone e friso verde em “ESCALADOS DA SEMANA”, escolhido na prévia anterior, também permanece.
+
+Esta é uma atualização incremental sobre a v158. O ZIP contém somente culto.js, index.html, sw.js e este LEIA-ME; não inclui SQL, alterações no Supabase ou outras atualizações anteriores.
+
+INSTALAÇÃO PELO TERMUX
+Baixe o ZIP deste chat para Downloads e execute:
+
+termux-setup-storage
+cd ~/mmibnmapp
+unzip -o ~/storage/downloads/mmibnmapp_atualizacao_v159.zip
+git status --short
+git add culto.js index.html sw.js LEIA_ME_ATUALIZACAO_v159.txt
+git commit -m "v159: titulo semanal do setlist fixo"
+git push
+
+Se o Termux disser que “unzip” não existe, rode: pkg install unzip -y
+
+Depois da publicação, feche e abra o app novamente para carregar a versão/cache v159.

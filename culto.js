@@ -1343,7 +1343,7 @@ window.compartilharSetlist=function(){
       ctx.moveTo(x+m,y); ctx.arcTo(x+w,y,x+w,y+h,m); ctx.arcTo(x+w,y+h,x,y+h,m); ctx.arcTo(x,y+h,x,y,m); ctx.arcTo(x,y,x+w,y,m); ctx.closePath(); };
     const parts=[];
     /* ---------- CABEÇALHO ---------- */
-    const titulo=ehExtra? ('SETLIST · '+String((sl&&sl.nome)||'').toUpperCase()) : (prox?'SETLIST DA PRÓXIMA SEMANA':'SETLIST DA SEMANA');
+    const titulo=ehExtra? ('SETLIST · '+String((sl&&sl.nome)||'').toUpperCase()) : 'SETLIST DA SEMANA';
     const periodo=(sl.inicio||sl.fim)? (fmtD(sl.inicio)+(sl.fim?' – '+fmtD(sl.fim):'')) : '';
     const sub=(sl.tema||sl.textoBase)? [sl.tema?'🔥 '+sl.tema:'', sl.textoBase?'📖 '+sl.textoBase:''].filter(Boolean).join('   ·   ') : '';
     ctx.font='bold 62px '+F; const lT=wrap(titulo,W-PAD*2-40);
@@ -1426,9 +1426,23 @@ window.compartilharSetlist=function(){
     /* ---------- ESCALA DA SEMANA (funções e nomes) ---------- */
     const tituloEscala='ESCALADOS DA SEMANA';
     parts.push({h:82,draw:(y)=>{
-      ctx.fillStyle='#0b3d2e'; rr(PAD,y+6,W-PAD*2,64,16); ctx.fill();
-      ctx.fillStyle='#fff'; ctx.font='bold 34px '+F; ctx.textAlign='left'; ctx.textBaseline='alphabetic';
-      ctx.fillText(tituloEscala,PAD+26,y+49);
+      // Barra dourada para diferenciar os escalados das barras dos cultos.
+      const g=ctx.createLinearGradient(PAD,y,W-PAD,y+64);
+      g.addColorStop(0,'#f3d04b'); g.addColorStop(1,'#e8a700');
+      ctx.fillStyle=g; rr(PAD,y+6,W-PAD*2,64,16); ctx.fill();
+      // Friso verde e ícone de equipe, conforme o modelo visual escolhido.
+      ctx.fillStyle='#0b3d2e'; rr(PAD+13,y+18,10,40,5); ctx.fill();
+      const ix=PAD+34, cy=y+38;
+      ctx.beginPath();
+      ctx.arc(ix+25,cy-11,8,0,Math.PI*2);
+      ctx.arc(ix+8,cy-8,6,0,Math.PI*2);
+      ctx.arc(ix+42,cy-8,6,0,Math.PI*2);
+      ctx.fill();
+      rr(ix+16,cy-2,18,20,8); ctx.fill();
+      rr(ix,cy+1,16,17,8); ctx.fill();
+      rr(ix+34,cy+1,16,17,8); ctx.fill();
+      ctx.fillStyle='#0b3d2e'; ctx.font='bold 34px '+F; ctx.textAlign='left'; ctx.textBaseline='alphabetic';
+      ctx.fillText(tituloEscala,PAD+98,y+49);
     }});
     if(escaladosSemana.length){
       escaladosSemana.forEach(item=>{
