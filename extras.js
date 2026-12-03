@@ -1264,10 +1264,22 @@ window.editarEscala=function(){
   const mb=document.getElementById('modalBox'); if(mb) mb.classList.add('mx-grande');
   setTimeout(()=>{ const a=document.querySelector('.eed-card.atual'); if(a) a.scrollIntoView({block:'center'}); },60);
 };
-window.escalaEditarSemana=function(k){
-  const w=semanasEscala().find(x=>x.k===k); if(!w) return; const E=DB.escala;
-  _ESC={chave:k, idx:w.idx.slice(), linhas:w.idx.map(i=>JSON.parse(JSON.stringify(E.linhas[i])))};
+function abrirEditorSemana(w){
+  if(!w) return false;
+  const E=DB.escala; if(!E||!Array.isArray(E.linhas)) return false;
+  _ESC={chave:w.k, idx:w.idx.slice(), linhas:w.idx.map(i=>JSON.parse(JSON.stringify(E.linhas[i])))};
   desenhaEdEscala();
+  return true;
+}
+window.escalaEditarSemana=function(k){
+  abrirEditorSemana(semanasEscala().find(x=>x.k===k));
+};
+window.escalaEditarSemanaDaLinha=function(indice){
+  if(typeof ehAdmin!=='function' || !ehAdmin()) return;
+  const i=Number(indice); if(!Number.isInteger(i)) return;
+  const w=semanasEscala().find(x=>x.idx.includes(i));
+  if(!w) return toast('Não encontrei a semana desse culto.');
+  abrirEditorSemana(w);
 };
 function desenhaEdEscala(){
   const E=DB.escala, cols=E.colunas||[]; let [ini,fim]=_ESC.chave.split('|'); if(ini==='sem'){ const h=new Date(); const seg=new Date(h); seg.setDate(h.getDate()-((h.getDay()+6)%7)); const dom=new Date(seg); dom.setDate(seg.getDate()+6); ini=isoD(seg); fim=isoD(dom); }

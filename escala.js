@@ -1,5 +1,5 @@
 /* ============================================================
-   MM IBNM — Escala em cartões (v0.4.1)
+   MM IBNM — Escala em cartões (v0.4.2)
    Um cartão por culto: data em destaque, cada função com os
    nomes em "etiquetas" grandes; o seu nome em dourado.
    Filtros: Próximas · Todas · Só as minhas. Tabela continua
@@ -184,6 +184,10 @@ const css=`
 .esc-nome.eu{background:var(--dourado);color:#3a2f00;box-shadow:0 0 0 2px #fff,0 0 0 4px var(--dourado)}
 .esc-vazio{font-size:13px;color:#9aa;font-style:italic;padding-top:6px}
 .esc-vazia{text-align:center;color:#8a9;padding:30px 10px;font-size:14px}
+.esc-week-action{display:flex;justify-content:flex-end;margin:2px 0 8px}
+.esc-week-edit{min-height:40px;cursor:pointer;white-space:nowrap}
+.esc-tb .esc-edit-cell{min-width:142px;white-space:nowrap}
+.esc-tb .esc-edit-cell .esc-week-edit{font-size:12px;padding:8px 10px}
 .escala-wrap table.escala{font-size:14px}
 .escala-wrap table.escala td{padding:9px 8px;vertical-align:middle}
 @media (max-width:360px){ .esc-role{width:76px} .esc-nome{font-size:14.5px;padding:5px 10px} }
@@ -194,11 +198,26 @@ const st=document.createElement('style'); st.id='ibnmEscala'; st.textContent=css
 const PREF='ibnm_escala_vis';
 function pref(){ try{ return Object.assign({filtro:'proximas',modo:'cartoes'},JSON.parse(localStorage.getItem(PREF)||'{}')); }catch(_){ return {filtro:'proximas',modo:'cartoes'}; } }
 function salva(p){ localStorage.setItem(PREF,JSON.stringify(p)); }
+function chaveSemanaVisivel(dt,l,i){
+  if(dt){ const ini=segunda(dt), fim=new Date(ini); fim.setDate(ini.getDate()+6);
+    const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+    return iso(ini)+'|'+iso(fim);
+  }
+  const ini=String((l&&l.periodoInicio)||'').slice(0,10), fim=String((l&&l.periodoFim)||'').slice(0,10);
+  return ini ? ini+'|'+(fim||ini) : 'sem|'+i;
+}
+function botaoEditarSemana(adm,i,dt,l,vistas){
+  if(!adm) return '';
+  const chave=chaveSemanaVisivel(dt,l,i); if(vistas.has(chave)) return '';
+  vistas.add(chave);
+  return '<div class="esc-week-action"><button type="button" class="mini-btn esc-week-edit" aria-label="Editar a escala desta semana" onclick="escalaEditarSemanaDaLinha('+i+')">✏️ Editar escala</button></div>';
+}
 window.escalaFiltro=function(f){ const p=pref(); p.filtro=f; salva(p); go('escala'); };
 window.escalaModo=function(){ const p=pref(); p.modo=p.modo==='tabela'?'cartoes':'tabela'; salva(p); go('escala'); };
 
 function cartoes(E){
   const u=usuarioAtual(); const p=pref(); const C=acharColunas(E.colunas);
+  const adm=typeof ehAdmin==='function' && ehAdmin(); const semanasComBotao=new Set();
   const ds=datasDasLinhas(E); const vig=indiceVigente(E); const hj=inicioDoDia(new Date());
   const papeis=E.colunas.map((c,i)=>i).filter(i=>i!==C.data && i!==C.dia && i!==C.evento);
   let itens=E.linhas.map((l,i)=>({l,i,dt:ds[i]}));
@@ -220,7 +239,8 @@ function cartoes(E){
       return '<div class="esc-row"><div class="esc-role">'+e(titulo(c))+'</div><div class="esc-nomes">'+
         (ns.length? ns.map(n=>'<span class="esc-nome'+(souEu(n,u)?' eu':'')+'">'+e(window.capTitulo?capTitulo(n):n)+(souEu(n,u)?' · você':'')+'</span>').join('') : '<span class="esc-vazio">a definir</span>')+
         '</div></div>'; }).join('');
-    return '<div class="esc-card'+(i===vig?' vig':'')+(passado?' passado':'')+'" '+(i===vig?'id="escVig"':'')+'>'+
+    const acaoSemana=botaoEditarSemana(adm,i,dt,l,semanasComBotao);
+    return acaoSemana+'<div class="esc-card'+(i===vig?' vig':'')+(passado?' passado':'')+'" '+(i===vig?'id="escVig"':'')+'>'+
       '<div class="esc-head">'+caixa+'<div class="esc-ev"><div class="t">'+e(titulo(ev)||'Culto')+'</div><div class="s">'+e(titulo(diaTxt))+'</div></div>'+
       (i===vig?'<span class="esc-tag">ESTA SEMANA</span>':(eu?'<span class="esc-tag eu">VOCÊ</span>':''))+'</div>'+
       '<div class="esc-body">'+linhas+'</div></div>';
@@ -231,6 +251,7 @@ function cartoes(E){
 /* ---------- modo TABELA: limpa, com nomes um embaixo do outro ---------- */
 function tabela(E){
   const u=usuarioAtual(); const p=pref(); const C=acharColunas(E.colunas);
+  const adm=typeof ehAdmin==='function' && ehAdmin(); const semanasComBotao=new Set();
   const ds=datasDasLinhas(E); const vig=indiceVigente(E); const hj=inicioDoDia(new Date());
   const papeis=E.colunas.map((c,i)=>i).filter(i=>i!==C.data && i!==C.dia && i!==C.evento);
   let itens=E.linhas.map((l,i)=>({l,i,dt:ds[i]}));
@@ -240,15 +261,16 @@ function tabela(E){
   const seg='<div class="esc-seg">'+[['proximas','Próximas'],['todas','Todas'],['minhas','Minhas']].map(([k,t])=>'<button class="'+(p.filtro===k?'on':'')+'" onclick="escalaFiltro(\''+k+'\')">'+t+'</button>').join('')+'</div>';
   let h='<div class="esc-bar">'+seg+'<button class="esc-modo" onclick="escalaModo()">▤ Cartões</button></div>';
   if(!itens.length) return h+'<div class="esc-vazia">'+(p.filtro==='minhas'?'Você não aparece na escala por enquanto.':'Nenhum culto para mostrar.')+'</div>';
-  h+='<div class="esc-tw"><table class="esc-tb"><thead><tr><th class="c1">Culto</th>'+papeis.map(k=>'<th>'+e(titulo(E.colunas[k]))+'</th>').join('')+'</tr></thead><tbody>'+
+  h+='<div class="esc-tw"><table class="esc-tb"><thead><tr><th class="c1">Culto</th>'+papeis.map(k=>'<th>'+e(titulo(E.colunas[k]))+'</th>').join('')+(adm?'<th class="esc-edit-cell">Ação</th>':'')+'</tr></thead><tbody>'+
     itens.map(({l,i,dt})=>{
       const ev=C.evento>=0? l.celulas[E.colunas[C.evento]] : '';
       const diaTxt=C.dia>=0? l.celulas[E.colunas[C.dia]] : (dt?DIAS_PT[dt.getDay()]:'');
       const passado=dt && dt<hj && i!==vig;
       const data=dt? '<b class="d">'+dt.getDate()+'</b><span class="m">'+MES_PT[dt.getMonth()].toUpperCase()+'</span>' : '<b class="d sm">'+e(l.celulas[E.colunas[C.data]]||'—')+'</b>';
+      const acaoSemana=botaoEditarSemana(adm,i,dt,l,semanasComBotao);
       return '<tr class="'+(i===vig?'vig':'')+(passado?' pas':'')+'"'+(i===vig?' id="escVig"':'')+'><td class="c1"><div class="c1w"><div class="dbox">'+data+'</div><div class="ev"><b>'+e(titulo(ev)||'Culto')+'</b><small>'+e(titulo(diaTxt))+(i===vig?' · <i>esta semana</i>':'')+'</small></div></div></td>'+
         papeis.map(k=>{ const ns=nomes(l.celulas[E.colunas[k]]);
-          return '<td>'+(ns.length? ns.map(n=>'<span class="tn'+(souEu(n,u)?' eu':'')+'">'+e(window.capTitulo?capTitulo(n):n)+'</span>').join('') : '<span class="tv">a definir</span>')+'</td>'; }).join('')+'</tr>';
+          return '<td>'+(ns.length? ns.map(n=>'<span class="tn'+(souEu(n,u)?' eu':'')+'">'+e(window.capTitulo?capTitulo(n):n)+'</span>').join('') : '<span class="tv">a definir</span>')+'</td>'; }).join('')+(adm?'<td class="esc-edit-cell">'+acaoSemana+'</td>':'')+'</tr>';
     }).join('')+'</tbody></table></div>';
   return h;
 }

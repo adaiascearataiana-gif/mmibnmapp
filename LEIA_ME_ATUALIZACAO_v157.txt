@@ -1,0 +1,38 @@
+ATUALIZAÇÃO v157 — MM IBNM
+BOTÃO “EDITAR ESCALA” EM CADA SEMANA
+
+LINK DO ZIP v157 NO CHAT:
+sandbox:/home/user/mmibnmapp_atualizacao_v157.zip
+
+O QUE MUDOU
+- Cada semana visível na lista de cartões agora tem seu próprio botão “✏️ Editar escala”. Ele abre diretamente a edição daquela semana, sem precisar voltar ao topo e escolher a semana numa lista.
+- No modo Tabela, o botão aparece na primeira linha de cada semana.
+- Os botões aparecem somente para administradores. O botão original no início da página continua disponível.
+- Este ZIP é cumulativo: também leva o código v156 do Versículo do momento (um por popup/notificação, horários aleatórios, push com app fechado e limpeza da fila ao desligar) e preserva os créditos de músicas do SETLIST.
+- Nenhum repertório foi inventado ou preenchido para o culto da noite de 29/11/2026.
+
+INTEGRAÇÃO
+O catálogo de 638 versículos, o cron e a Edge Function já foram aplicados e verificados no projeto Supabase atual. As SQLs e a fonte da função estão no ZIP para referência/recuperação; não rode novamente essas SQLs no projeto atual sem necessidade. O ZIP não contém segredos privados.
+
+ARQUIVOS NO ZIP
+- escala.js, extras.js — botão de edição direto por semana.
+- index.html, sw.js — versão e cache atualizados para v157.
+- biblia.js, biblia-versos.js, push.js, culto.js — funcionalidades v156 e créditos do SETLIST preservados.
+- SQL_VERSICULO_AGENDA_v156.sql, SQL_VERSICULO_SCHEMA_v156.sql e SQL_VERSICULO_SCHEDULER_v156.sql.
+- supabase/functions/versiculo-push/index.ts.
+
+INSTALAÇÃO PELO TERMUX
+1. Baixe o ZIP deste chat para Downloads.
+2. No Termux, execute:
+
+termux-setup-storage
+cd ~/mmibnmapp
+unzip -o ~/storage/downloads/mmibnmapp_atualizacao_v157.zip
+git status --short
+git add index.html escala.js extras.js sw.js biblia.js biblia-versos.js push.js culto.js SQL_VERSICULO_AGENDA_v156.sql SQL_VERSICULO_SCHEMA_v156.sql SQL_VERSICULO_SCHEDULER_v156.sql supabase/functions/versiculo-push/index.ts LEIA_ME_ATUALIZACAO_v157.txt
+git commit -m "v157: editar escala direto em cada semana"
+git push
+
+Se o Termux disser que “unzip” não existe, instale com: pkg install unzip -y
+
+Depois da publicação, feche o app completamente e abra de novo para carregar a versão/cache v157. Na página Escala, role até qualquer semana e toque em “Editar escala”; o editor abre diretamente naquela semana.

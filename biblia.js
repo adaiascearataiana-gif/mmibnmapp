@@ -1,5 +1,5 @@
 /* ============================================================
-   MM IBNM — 📖 Bíblia + Versículo do momento (v1.1 / app v156)
+   MM IBNM — 📖 Bíblia + Versículo do momento (v1.1 / app v157)
    • Menu → 📖 Bíblia: leitura completa (livro, capítulo, busca,
      tamanho da letra, copiar/compartilhar). O texto (biblia-texto.js)
      só é baixado na 1ª vez que abre e depois fica no aparelho.
