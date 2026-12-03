@@ -1,5 +1,5 @@
 /* Service Worker - Ministério de Música IBNM */
-const CACHE = 'mmibnm-v155';
+const CACHE = 'mmibnm-v156';
 const CORE = [
   './',
   './index.html',
@@ -142,10 +142,11 @@ self.addEventListener('fetch', function (e) {
 function mostraAviso(d) {
   var base = self.registration.scope; // ex.: https://meusite.com/
   var abs = function (nome) { return new URL(nome, base).href; };
-  var ehVersiculo = d.tag === 'ibnm-versiculo';
+  var linkVersiculo = /^versiculo(?::|$)/.test(String(d.link || ''));
+  var ehVersiculo = d.tag === 'ibnm-versiculo' || linkVersiculo;
   var opts = {
     body: d.body || '', icon: abs('notif-icon-192.png'), badge: abs('badge-96.png'),
-    tag: d.id ? 'ibnm-' + d.id : (d.tag || undefined), renotify: true, vibrate: [80, 40, 80],
+    tag: d.id ? 'ibnm-' + d.id : (d.tag || undefined), renotify: ehVersiculo ? false : true, vibrate: [80, 40, 80],
     data: { link: d.link || '' }
   };
   if (ehVersiculo) opts.image = abs('notif-fundo.jpg');
@@ -155,15 +156,19 @@ self.addEventListener('push', function (e) {
   var d = {};
   try { d = e.data ? e.data.json() : {}; } catch (x) { d = { title: 'MM IBNM', body: e.data ? e.data.text() : '' }; }
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (cs) {
-    // app aberto na tela: ele mesmo mostra o aviso (som/janela)
-    if (cs.some(function (c) { return c.visibilityState === 'visible'; })) return;
+    // App visível: entrega o versículo individual para a janela do app.
+    // Sem janela visível (inclusive app fechado): mostra Web Push no aparelho.
+    var visivel = cs.find(function (c) { return c.visibilityState === 'visible'; });
+    var ehVersiculo = d.tag === 'ibnm-versiculo' || /^versiculo(?::|$)/.test(String(d.link || ''));
+    if (visivel) {
+      if (ehVersiculo) visivel.postMessage({ tipo: 'versiculo_push', link: d.link || '', title: d.title || '', body: d.body || '' });
+      return;
+    }
     return mostraAviso(d);
   }));
 });
-/* Avisos locais pedidos pela própria página (ex.: biblia.js manda o
-   versículo da manhã/tarde/noite quando o app está em segundo plano).
-   Antes esta mensagem não tinha ninguém ouvindo — o aviso simplesmente
-   não aparecia por este caminho. */
+/* Avisos locais pedidos pela página do app (para fluxos antigos que ainda
+   usam postMessage). A agenda do Versículo do momento usa Web Push no servidor. */
 self.addEventListener('message', function (e) {
   var d = e.data || {};
   if (d.tipo === 'notificar') { try { mostraAviso(d); } catch (err) {} }

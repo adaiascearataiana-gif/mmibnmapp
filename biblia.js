@@ -1,12 +1,11 @@
 /* ============================================================
-   MM IBNM — 📖 Bíblia + Versículo do momento (v1.0)
+   MM IBNM — 📖 Bíblia + Versículo do momento (v1.1 / app v156)
    • Menu → 📖 Bíblia: leitura completa (livro, capítulo, busca,
      tamanho da letra, copiar/compartilhar). O texto (biblia-texto.js)
      só é baixado na 1ª vez que abre e depois fica no aparelho.
-   • Versículo do momento: 2 versículos por período — manhã (5h–11h59),
-     tarde (12h–17h59) e noite (18h–23h59), o mesmo para todo o ministério.
-     Aparece numa janela ao abrir o app; com o app em segundo plano,
-     chega como notificação. Sem genealogias nem listas de nomes.
+   • Versículo do momento: um versículo por aviso. O servidor agenda seis
+     horários aleatórios por dia (24h); o Web Push chega mesmo com o app fechado.
+     Com o app aberto, a mesma passagem aparece numa janela individual.
    Texto: Bíblia Livre — CC BY 3.0 BR (bibliaportugues.com)
 ============================================================ */
 (function(){
@@ -27,83 +26,78 @@ const versao=()=>VERSOES.find(x=>x.k===(LS.g('ibnm_biblia_ver')||'BL'))||VERSOES
 const urlVer=(V,b,c,v)=>'https://www.bible.com/pt/bible/'+V.id+'/'+USFM[b]+'.'+c+(v?'.'+v:'')+'.'+V.k;
 function abreVer(b,c,v){ const V=versao(); if(!V.id) return false; window.open(urlVer(V,b,c,v),'_blank','noopener'); return true; }
 
-/* ---------- versículo do período ---------- */
-const PER = [ {k:'manha',nm:'da manhã',ic:'☀️',ini:5,fim:12}, {k:'tarde',nm:'da tarde',ic:'🌤️',ini:12,fim:18}, {k:'noite',nm:'da noite',ic:'🌙',ini:18,fim:24} ];
-function periodo(d){ d=d||new Date(); const h=d.getHours(); for(let i=0;i<PER.length;i++) if(h>=PER[i].ini && h<PER[i].fim) return i; return -1; }
-const gcd=(a,b)=>b?gcd(b,a%b):a;
-const PASSO=(()=>{ const n=VS.length; for(let p=409;;p++) if(gcd(p,n)===1) return p; })();
-function versosDe(d,p){
-  const dia=Math.floor((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-Date.UTC(2026,0,1))/864e5);
-  const n=VS.length; if(!n) return [];
-  const periodoN=Math.max(0,Math.min(PER.length-1,+p||0));
-  const base=((dia*PER.length*2+periodoN*2)%n+n)%n;
-  const indices=[0,1].map(i=>((((base+i)%n)*PASSO+17)%n+n)%n);
-  return [...new Set(indices)].map(i=>VS[i]).filter(Boolean);
-}
-const chave = (d,p) => d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()+'-'+PER[p].k;
+/* ---------- Versículo único por aviso ---------- */
 const desligado = () => LS.g('ibnm_vers_off')==='1';
-
-function popup(vs,p,manual){
+const versoAleatorio = () => VS.length ? VS[Math.floor(Math.random()*VS.length)] : null;
+function versoPorLink(link){
+  const m=/^versiculo:(\d+):(\d+):(\d+)$/.exec(String(link||''));
+  if(!m) return null;
+  const b=+m[1], c=+m[2], n=+m[3];
+  return VS.find(v=>v[0]===b && v[1]===c && v[2]===n)||null;
+}
+function podeMostrar(){
+  if(document.querySelector('.vd-bg,.modal-bg.show,.cc-sheet-bg,#bvScreen,#cadGate,.av-bg,#tourBox,.tr-bv')) return false;
+  const m=document.getElementById('modal');
+  if(m && (m.classList.contains('show')||m.classList.contains('open')||getComputedStyle(m).display!=='none')) return false;
+  return true;
+}
+let _versosPendentes=[], _timerVersoPendente=null;
+function limparFilaVersiculos(){
+  _versosPendentes=[];
+  if(_timerVersoPendente){ clearTimeout(_timerVersoPendente); _timerVersoPendente=null; }
+}
+window.limparVersiculosPendentes=limparFilaVersiculos;
+function tentarMostrarVersoPendente(){
+  if(!_versosPendentes.length || document.visibilityState!=='visible' || desligado()) return;
+  if(!podeMostrar()){
+    if(!_timerVersoPendente) _timerVersoPendente=setTimeout(()=>{ _timerVersoPendente=null; tentarMostrarVersoPendente(); },2000);
+    return;
+  }
+  const v=_versosPendentes.shift();
+  popup(v,false);
+}
+function popup(verso,manual){
   document.querySelectorAll('.vd-bg').forEach(x=>x.remove());
-  const lista=(Array.isArray(vs)&&Array.isArray(vs[0]))?vs:(vs?[vs]:[]); if(!lista.length) return;
-  const P=PER[p>=0?p:0], [b,c,n]=lista[0];
-  const blocos=lista.map(v=>{ const [vb,vc,vn,t]=v; return '<div class="vd-verso"><blockquote class="vd-txt">'+e(t)+'</blockquote><div class="vd-ref">'+e(ref(vb,vc,vn))+'</div></div>'; }).join('');
-  const textoCompartilhado=lista.map(v=>v[3]+'\n— '+ref(v[0],v[1],v[2])).join('\n\n');
+  const v=(Array.isArray(verso)&&Array.isArray(verso[0]))?verso[0]:verso;
+  if(!Array.isArray(v)||v.length<4) return;
+  const [b,c,n,t]=v, referencia=ref(b,c,n), textoCompartilhado=t+'\n— '+referencia;
   const bg=document.createElement('div'); bg.className='vd-bg';
-  bg.innerHTML='<div class="vd" role="dialog" aria-modal="true" aria-label="2 versículos '+e(P.nm)+'">'+
-    '<div class="vd-top"><span>'+P.ic+' 2 versículos '+e(P.nm)+'</span><button class="vd-x" aria-label="Fechar">✕</button></div>'+
-    blocos+
-    '<div class="vd-acts"><button class="vd-b" data-a="ler">📖 Ler o capítulo'+(versao().id?' ('+versao().k+')':'')+'</button><button class="vd-b" data-a="comp">📤 Compartilhar os 2</button></div>'+
+  bg.innerHTML='<div class="vd" role="dialog" aria-modal="true" aria-label="Versículo do momento">'+
+    '<div class="vd-top"><span>📖 Versículo do momento</span><button class="vd-x" aria-label="Fechar">✕</button></div>'+
+    '<div class="vd-verso"><blockquote class="vd-txt">'+e(t)+'</blockquote><div class="vd-ref">'+e(referencia)+'</div></div>'+
+    '<div class="vd-acts"><button class="vd-b" data-a="ler">📖 Ler o capítulo'+(versao().id?' ('+versao().k+')':'')+'</button><button class="vd-b" data-a="comp">📤 Compartilhar</button></div>'+
     '<button class="vd-amem">Amém 🙏</button>'+
     '<div class="vd-pe"><span>'+CREDITO+'</span>'+(manual?'':'<button data-a="off">Não mostrar mais</button>')+'</div></div>';
   document.body.appendChild(bg);
-  const fecha=()=>bg.remove();
+  const fecha=()=>{ bg.remove(); if(!manual) setTimeout(tentarMostrarVersoPendente,500); };
   bg.addEventListener('click',ev=>{ if(ev.target===bg) fecha(); });
   bg.querySelector('.vd-x').onclick=fecha; bg.querySelector('.vd-amem').onclick=fecha;
   bg.querySelectorAll('[data-a]').forEach(x=>x.onclick=()=>{ const a=x.dataset.a;
     if(a==='ler'){ fecha(); BB.b=b; BB.c=c; BB.v=n; BB.modo='ler'; salvaPos(); go('biblia'); abreVer(b,c,n); }
     else if(a==='comp') compartilha(textoCompartilhado);
-    else if(a==='off'){ LS.s('ibnm_vers_off','1'); fecha(); try{ toast('Versículos desligados. Para ligar de novo: Menu → 📖 Bíblia.'); }catch(_){} } });
+    else if(a==='off'){ LS.s('ibnm_vers_off','1'); limparFilaVersiculos(); if(window.definirPrefPush) window.definirPrefPush('versiculo',false); fecha(); try{ toast('Versículo do momento desligado. Para ligar: Menu → Bíblia.'); }catch(_){} } });
 }
-window.versiculoAgora=function(){ const d=new Date(); let p=periodo(d); if(p<0) p=2; popup(versosDe(d,p),p,true); };
+window.versiculoAgora=function(){ const v=versoAleatorio(); if(v) popup(v,true); };
+window.abrirVersiculoPush=function(link){
+  const v=versoPorLink(link); if(!v) return false;
+  if(desligado()) return true;
+  if(!_versosPendentes.some(x=>x[0]===v[0]&&x[1]===v[1]&&x[2]===v[2])) _versosPendentes.push(v);
+  if(_versosPendentes.length>6) _versosPendentes.shift();
+  tentarMostrarVersoPendente();
+  return true;
+};
 async function compartilha(txt){
   try{ if(navigator.share){ await navigator.share({text:txt}); return; } }catch(_){ return; }
   try{ await navigator.clipboard.writeText(txt); toast('Copiado! Cole no WhatsApp. 📋'); }catch(_){ prompt('Copie o versículo:',txt); }
 }
-/* pode mostrar? (logado, sem outra janela aberta na frente) */
-function podeMostrar(){
-  try{ if(!(typeof usuarioAtual==='function' && usuarioAtual())) return false; }catch(_){ return false; }
-  if(document.querySelector('.vd-bg,.modal-bg.show,.cc-sheet-bg,#bvScreen,#cadGate,.av-bg,#tourBox,.tr-bv')) return false;
-  const m=document.getElementById('modal'); if(m && (m.classList.contains('show')||m.classList.contains('open')||getComputedStyle(m).display!=='none')) return false;
-  return true;
+if(typeof window.abrirLinkNotif==='function'){
+  const _abrirLinkNotifVerso=window.abrirLinkNotif;
+  window.abrirLinkNotif=function(l){ const v=versoPorLink(l); if(v){ popup(v,true); return true; } return _abrirLinkNotifVerso.apply(this,arguments); };
 }
-async function notifica(versos,p){
-  try{ if(!('Notification' in window) || Notification.permission!=='granted' || !navigator.serviceWorker) return false;
-    const r=await navigator.serviceWorker.getRegistration(); if(!r) return false;
-    const corpo=(versos||[]).map(v=>v[3]+'\n— '+ref(v[0],v[1],v[2])).join('\n\n');
-    const dados={tipo:'notificar', title:PER[p].ic+' 2 versículos '+PER[p].nm, body:corpo, tag:'ibnm-versiculo', link:'versiculo'};
-    if(r.active){ r.active.postMessage(dados); }
-    else { await r.showNotification(dados.title,{body:dados.body, icon:new URL('notif-icon-192.png',r.scope).href, badge:new URL('badge-96.png',r.scope).href, image:new URL('notif-fundo.jpg',r.scope).href, tag:dados.tag, data:{link:dados.link}}); }
-    return true; }catch(_){ return false; }
-}
-let _verif=false;
-async function verifica(){
-  if(_verif || desligado()) return; const d=new Date(), p=periodo(d); if(p<0) return;
-  const k=chave(d,p); if(LS.g('ibnm_vers_vis')===k) return;
-  _verif=true;
-  try{
-    const versos=versosDe(d,p);
-    if(!versos.length) return;
-    if(document.visibilityState==='hidden'){ if(LS.g('ibnm_vers_not')!==k && await notifica(versos,p)) LS.s('ibnm_vers_not',k); }
-    else if(podeMostrar()){ LS.s('ibnm_vers_vis',k); popup(versos,p); }
-  } finally { _verif=false; }
-}
-setTimeout(verifica,6000); setInterval(verifica,60*1000);
-document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') setTimeout(verifica,1500); });
-/* toque na notificação */
-if(typeof window.abrirLinkNotif==='function'){ const _a=window.abrirLinkNotif;
-  window.abrirLinkNotif=function(l){ if(l==='versiculo'){ const d=new Date(); let p=periodo(d); if(p<0) p=2; LS.s('ibnm_vers_vis',chave(d,p)); popup(versosDe(d,p),p); return true; } return _a.apply(this,arguments); }; }
-try{ const q=new URLSearchParams(location.search).get('n'); if(q==='versiculo') setTimeout(()=>{ const d=new Date(); let p=periodo(d); if(p<0) p=2; LS.s('ibnm_vers_vis',chave(d,p)); popup(versosDe(d,p),p); },2500); }catch(_){}
+if(navigator.serviceWorker) navigator.serviceWorker.addEventListener('message',ev=>{
+  const d=ev.data||{}; if(d.tipo==='versiculo_push'&&d.link) window.abrirVersiculoPush(d.link);
+});
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') setTimeout(tentarMostrarVersoPendente,500); });
 
 /* ---------- leitura ---------- */
 const BB=(()=>{ let o={}; try{ o=JSON.parse(LS.g('ibnm_biblia')||'{}')||{}; }catch(_){} return Object.assign({b:42,c:3,v:0,modo:'livros',fs:18,q:''},o); })();
@@ -142,7 +136,7 @@ function desenha(){
   if(BB.v){ const v=BB.v; setTimeout(()=>{ const p=document.getElementById('bbv'+v); if(p) p.scrollIntoView({block:'center'}); },60); }
 }
 function capsHTML(b){ return '<h4>'+e(LIV[b][0])+' — escolha o capítulo</h4><div class="bb-caps">'+Array.from({length:CAPS[b]},(_,i)=>'<button onclick="bbCap('+b+','+(i+1)+')">'+(i+1)+'</button>').join('')+'</div><button class="bb-b" style="margin-top:10px" onclick="bbLivro(-1)">◀ Todos os livros</button>'; }
-function rodape(){ return '<div class="bb-pe">'+CREDITO+'<br><label><input type="checkbox" '+(desligado()?'':'checked')+' onchange="bbVersOn(this.checked)"> Mostrar <b>2 versículos por período</b> (manhã, tarde e noite)</label> <br><button type="button" class="bb-agora" onclick="versiculoAgora()">✨ Ver o versículo de agora</button></div>'; }
+function rodape(){ return '<div class="bb-pe">'+CREDITO+'<br><label><input type="checkbox" '+(desligado()?'':'checked')+' onchange="bbVersOn(this.checked)"> Mostrar/receber o <b>Versículo do momento</b> (1 por aviso; horários aleatórios)</label> <br><button type="button" class="bb-agora" onclick="versiculoAgora()">✨ Ver um versículo agora</button></div>'; }
 function busca(){
   const r=document.getElementById('bbRes'); if(!r) return; const q=sem(BB.q).trim();
   if(q.length<3){ r.innerHTML='<p class="bb-dica">Digite pelo menos 3 letras.</p>'; return; }
@@ -171,7 +165,7 @@ window.bbFonte=d=>{ BB.fs=Math.max(14,Math.min(30,BB.fs+d*2)); salvaPos(); const
 window.bbVerso=v=>{ const t=(BIBLIA_TXT[BB.b][BB.c-1]||[])[v-1]; if(!t) return; BB.v=v;
   document.querySelectorAll('.bb-txt p.mar').forEach(p=>p.classList.remove('mar')); const p=document.getElementById('bbv'+v); if(p) p.classList.add('mar');
   compartilha(t+'\n— '+ref(BB.b,BB.c,v)); };
-window.bbVersOn=on=>{ LS.s('ibnm_vers_off',on?'':'1'); try{ toast(on?'Versículos ligados ☀️🌤️🌙':'Versículos desligados.'); }catch(_){} };
+window.bbVersOn=on=>{ LS.s('ibnm_vers_off',on?'':'1'); if(!on) _versosPendentes=[]; if(window.definirPrefPush) window.definirPrefPush('versiculo',!!on); try{ toast(on?'Versículo do momento ligado 📖':'Versículo do momento desligado.'); }catch(_){} };
 
 if(typeof ROTAS!=='undefined'){
   ROTAS.biblia=function(arg){

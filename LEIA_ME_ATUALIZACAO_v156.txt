@@ -1,0 +1,47 @@
+ATUALIZAÇÃO v156 — MM IBNM
+VERSÍCULO DO MOMENTO: UM VERSÍCULO POR AVISO
+
+LINK DO ZIP v156 NO CHAT:
+sandbox:/home/user/mmibnmapp_atualizacao_v156.zip
+
+O QUE FOI CORRIGIDO
+- A janela manual mostra um único versículo.
+- Cada notificação Web Push leva um único versículo e sua referência; com o app aberto, esse versículo abre em uma janela individual. Com o app fechado, o service worker mostra a notificação do sistema.
+- A agenda distribui seis horários aleatórios por dia, ao longo das 24 horas locais (America/Sao_Paulo), sem blocos fixos. Há pelo menos uma hora entre horários. Se a ativação acontecer com o dia já avançado, o primeiro dia pode conter apenas os horários que ainda cabem; não são disparados avisos atrasados em lote. Nos dias completos, a agenda gera seis.
+- Desligar “Versículo do momento” pela Bíblia, pelo cartão de notificações ou pelo próprio popup limpa também a fila local, para que passagens antigas não apareçam ao religar.
+- notif-fundo.jpg fica restrita às notificações do “Versículo do momento”; outros avisos mantêm o ícone normal.
+- O crédito por música do SETLIST, mantido na v155, continua preservado em culto.js: usar o intérprete/fonte cadastrado e não inventar crédito ausente.
+- Não foi feito backfill nem inventado repertório para o culto da noite de 29/11/2026, pois faltam os nomes das músicas.
+
+ESTADO DA INTEGRAÇÃO
+- O catálogo do banco contém 638 versículos com referências distintas.
+- A agenda, a autorização por segredo guardado no Supabase Vault, a função Edge versiculo-push e o cron estão aplicados no projeto atual.
+- O cron chama a Edge Function a cada minuto; o fluxo integrado foi validado e uma execução processou um horário sem erros de repetição.
+- Não há segredo privado neste ZIP. Não copie chaves privadas ou valores do Vault para o repositório.
+- As SQLs estão incluídas para referência/recuperação. No projeto Supabase atual, elas já foram aplicadas; não as execute novamente sem necessidade.
+
+ARQUIVOS PRINCIPAIS NO ZIP
+- index.html, biblia.js, push.js e sw.js — app v156 e cache atualizado.
+- culto.js — mantém a regra de créditos do SETLIST da v155.
+- SQL_VERSICULO_AGENDA_v156.sql — instalação completa (schema, catálogo e agenda).
+- SQL_VERSICULO_SCHEMA_v156.sql e SQL_VERSICULO_SCHEDULER_v156.sql — versões modulares do SQL.
+- supabase/functions/versiculo-push/index.ts — fonte da função Edge.
+
+INSTALAÇÃO DO CÓDIGO PELO TERMUX
+1. Baixe o ZIP pelo link/anexo deste chat para a pasta Downloads do celular.
+2. No Termux, rode:
+
+termux-setup-storage
+cd ~/mmibnmapp
+unzip -o ~/storage/downloads/mmibnmapp_atualizacao_v156.zip
+git status --short
+git add index.html biblia.js push.js sw.js culto.js SQL_VERSICULO_AGENDA_v156.sql SQL_VERSICULO_SCHEMA_v156.sql SQL_VERSICULO_SCHEDULER_v156.sql supabase/functions/versiculo-push/index.ts LEIA_ME_ATUALIZACAO_v156.txt
+git commit -m "v156: um versiculo por aviso e push aleatorio"
+git push
+
+Se o Termux disser que “unzip” não existe, instale com: pkg install unzip -y
+
+Depois da publicação, feche o app completamente e abra-o de novo para carregar a versão/cache v156.
+
+ATIVAR O PUSH NO CELULAR
+Abra o app, conceda a permissão de notificações e deixe “Versículo do momento” ligado em Perfil → Notificações. Para receber com o app fechado, o aparelho/navegador precisa aceitar Web Push. No iPhone, adicione o app à Tela de Início e use essa versão instalada.

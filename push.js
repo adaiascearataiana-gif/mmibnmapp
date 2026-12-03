@@ -17,6 +17,7 @@ const TIPOS=[
   ['playlist','📅 Playlist / ordem do culto'],
   ['musicas','🎵 Músicas novas'],
   ['audios','🎤 Fui marcado(a) em um áudio'],
+  ['versiculo','📖 Versículo do momento'],
   ['avisos','📣 Avisos do ADM'],
   ['aniversarios','🎂 Aniversários'],
   ['academia','📚 Materiais de estudo'],
@@ -26,6 +27,7 @@ const TIPOS=[
 ];
 function tipoDe(n){
   const l=String(n.link||''), t=(String(n.titulo||'')+' '+String(n.corpo||'')).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(), ic=n.ic||'';
+  if(/^versiculo(?::|$)/.test(l) || /vers[ií]culo do momento/.test(t)) return 'versiculo';
   if(/^musaudio:/.test(l) || /marcad[oa]\(?a?\)? em um audio/.test(t)) return 'audios';
   if(/presenca na escala/.test(t) && /confirmou|nao podera/.test(t)) return 'presenca';
   if(/^go:escala/.test(l) || /escala/.test(t)) return 'escala';
@@ -39,7 +41,7 @@ function tipoDe(n){
 }
 window.tipoNotif=tipoDe;
 const PK='ibnm_notif_prefs';
-function prefs(){ try{ return Object.assign({},JSON.parse(localStorage.getItem(PK)||'{}')); }catch(_){ return {}; } }
+function prefs(){ try{ const p=Object.assign({},JSON.parse(localStorage.getItem(PK)||'{}')); if(p.versiculo===undefined) p.versiculo=localStorage.getItem('ibnm_vers_off')!=='1'; return p; }catch(_){ return {versiculo:true}; } }
 const quer = n => prefs()[tipoDe(n)]!==false;
 window.notifPermitida=quer;
 
@@ -76,8 +78,23 @@ window.ativarPush=async function(silencioso){
   return ok;
 };
 window.pedirPermissaoNotif=pedirPermissaoNotif=function(){ ativarPush(false); };
+window.definirPrefPush=async function(tipo,valor){
+  if(!TIPOS.some(([k])=>k===tipo)) return false;
+  const p=prefs(); p[tipo]=!!valor; localStorage.setItem(PK,JSON.stringify(p));
+  if(tipo==='versiculo'){
+    localStorage.setItem('ibnm_vers_off',valor?'':'1');
+    if(!valor && typeof window.limparVersiculosPendentes==='function') window.limparVersiculosPendentes();
+  }
+  try{ if(typeof _sessaoId!=='undefined' && _sessaoId) await sb.from('push_subs').update({prefs:p,updated_at:new Date().toISOString()}).eq('user_id',_sessaoId); }catch(_){}
+  const el=document.querySelector('.ps-tipo input[data-t="'+tipo+'"]'); if(el) el.checked=!!valor;
+  return true;
+};
 window.salvarPrefsNotif=async function(){
   const p={}; document.querySelectorAll('.ps-tipo input').forEach(i=>{ p[i.dataset.t]=i.checked; });
+  if(p.versiculo!==undefined){
+    localStorage.setItem('ibnm_vers_off',p.versiculo?'':'1');
+    if(!p.versiculo && typeof window.limparVersiculosPendentes==='function') window.limparVersiculosPendentes();
+  }
   localStorage.setItem(PK,JSON.stringify(p));
   try{ if(typeof _sessaoId!=='undefined' && _sessaoId) await sb.from('push_subs').update({prefs:p}).eq('user_id',_sessaoId); }catch(_){}
   toast('Preferências salvas.');
