@@ -204,7 +204,8 @@ async function iniciarDeteccao(nome, prep){
   }catch(err){ tfSetStatus('❌ Erro ao analisar o áudio: '+(err.message||err)); }
 }
 
-const BEMOL_PC = new Set([5,10,3,8,1]); /* F, Bb, Eb, Ab, Db */
+const BEMOL_PC = new Set([1,3,5,6,8,10]), BEMOL_PC_MEN = new Set([3,10]); /* v163: F, Bb, Eb, Ab, Db, Gb (maiores) · Ebm, Bbm (menores) */
+const usaBemolTom = (pc, modo) => (modo === 'menor' ? BEMOL_PC_MEN : BEMOL_PC).has(pc);
 function mostrarResultado(det){
   const estado = window.__tomEstado; if (!estado) return;
   estado.deteccao = det;
@@ -216,7 +217,7 @@ function mostrarResultado(det){
   const opts = [];
   for (let s=-6; s<=6; s++){
     const pcAlvo = ((det.tonica + s) % 12 + 12) % 12;
-    const nomeAlvo = DSP.formatarTom(pcAlvo, det.modo, BEMOL_PC.has(pcAlvo));
+    const nomeAlvo = DSP.formatarTom(pcAlvo, det.modo, usaBemolTom(pcAlvo, det.modo));
     opts.push('<option value="'+s+'"'+(s===0?' selected':'')+'>'+nomeAlvo.pt+(s!==0? ' ('+(s>0?'+':'')+s+' semitons)':' (tom original)')+'</option>');
   }
   box.innerHTML =
@@ -262,7 +263,7 @@ window.tfSalvar = async function(){
   const sel = document.getElementById('tfAlvo'); const semitons = sel ? +sel.value : 0;
   const det = estado.deteccao;
   const pcAlvo = det ? ((det.tonica + semitons) % 12 + 12) % 12 : null;
-  const nomeTom = det ? DSP.formatarTom(pcAlvo, det.modo, BEMOL_PC.has(pcAlvo)).pt : (semitons+' semitons');
+  const nomeTom = det ? DSP.formatarTom(pcAlvo, det.modo, usaBemolTom(pcAlvo, det.modo)).pt : (semitons+' semitons');
   const prog = document.getElementById('tfProgresso');
   const info = alvoInfo(estado.alvo);
   try{

@@ -802,7 +802,7 @@ function espacoIntro(){
 aoMudar(()=>{ espacoIntro(); acordesDaMusica(false); });
 
 /* ======================= 16) TOM DA MÚSICA: detecta sozinho, o ADM pode digitar ======================= */
-const NOMES_TOM=['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'];
+const NOMES_TOM=['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'], NOMES_TOM_MEN=['C','C#','D','Eb','E','F','F#','G','G#','A','Bb','B'];   /* v163: Db/Gb em maior; C#m/F#m/G#m em menor */
 function acordesDoTexto(txt){
   const out=[]; String(txt||'').split('\n').forEach(l=>{
     const lin=l.replace(/^\s*intro(du[cç][aã]o)?\s*:?/i,'').trim(); if(!lin) return;
@@ -829,11 +829,11 @@ window.detectarTom=function(txt){
   /* maior ou relativa menor: olha 1º e último acordes e a frequência */
   const t=melhor.t, rel=(t+9)%12;
   let fI=0,fvi=0; cs.forEach((c,i)=>{ if(c.r===t&&!c.menor) fI+=peso[i]; if(c.r===rel&&c.menor) fvi+=peso[i]; });
-  if(fvi>fI*1.2) return NOMES_TOM[rel]+'m';
+  if(fvi>fI*1.2) return NOMES_TOM_MEN[rel]+'m';
   return NOMES_TOM[t];
 };
 function normTom(v){ const m=String(v||'').trim().match(/^([A-Ga-g])([#b]?)\s*(m|min|menor)?$/); if(!m) return ''; const r=m[1].toUpperCase()+m[2]; if(PC[r]===undefined) return ''; return r+(m[3]?'m':''); }
-function transpTom(tom,d){ const n=normTom(tom); if(!n) return ''; const menor=/m$/.test(n); const r=n.replace(/m$/,''); return NOMES_TOM[((PC[r]+d)%12+12)%12]+(menor?'m':''); }
+function transpTom(tom,d){ const n=normTom(tom); if(!n) return ''; const menor=/m$/.test(n); const r=n.replace(/m$/,''); return (menor?NOMES_TOM_MEN:NOMES_TOM)[((PC[r]+d)%12+12)%12]+(menor?'m':''); }
 /* tons guardados (musicas.dados.tom) */
 let TONS={}; try{ TONS=JSON.parse(localStorage.getItem('ibnm_tons')||'{}')||{}; }catch(_){}
 async function carregaTons(){ try{ if(typeof sb==='undefined') return; const {data,error}=await sb.from('musicas').select('id,dados'); if(error) return;
@@ -2302,9 +2302,9 @@ setTimeout(auPreBaixa,8000);
    • O ADM escolhe "Tocar em: Lá" e TODOS passam a ouvir esse áudio em Lá, na mesma velocidade.
      O arquivo original não muda (dá para voltar ao original a qualquer momento).
    • A mudança de tom é feita no próprio aparelho, enquanto toca. */
-const TOM_BEMOL=new Set([5,10,3,8,1]);
+const TOM_BEMOL=new Set([1,3,5,6,8,10]), TOM_BEMOL_MEN=new Set([3,10]);   /* v163: maiores F,Bb,Eb,Ab,Db,Gb em bemol */
 const tomMod=n=>((n%12)+12)%12;
-function tomNome(pc,modo){ try{ const p=tomMod(pc); return DSP.formatarTom(p, modo||'maior', TOM_BEMOL.has(p)); }catch(_){ return {pt:'?',letra:'?'}; } }
+function tomNome(pc,modo){ try{ const p=tomMod(pc); return DSP.formatarTom(p, modo||'maior', (modo==='menor'?TOM_BEMOL_MEN:TOM_BEMOL).has(p)); }catch(_){ return {pt:'?',letra:'?'}; } }
 function tomDaCifra(t){ const m=String(t||'').trim().match(/^([A-G])([#b]?)/); if(!m) return null; return tomMod({C:0,D:2,E:4,F:5,G:7,A:9,B:11}[m[1]]+(m[2]==='#'?1:m[2]==='b'?-1:0)); }
 function tomPodeEditar(){ try{ return !!(window.ehAdmin&&ehAdmin()) && (typeof podeSetor!=='function' || podeSetor('musicas')); }catch(_){ return false; } }
 let _tomMus=null; const _tomTentou=new Set(); let _tomDetectando=false;
@@ -2435,7 +2435,7 @@ function tomBar(){
       if(semi && _tomRendando) h+='<div class="small">⏳ Preparando o áudio em <b>'+escA(at.letra)+'</b>… '+Math.round((_tomRendando.p||0)*100)+'% <br>Fica liso, sem travar. Na 1ª vez demora alguns segundos; depois abre na hora.</div>';
       else if(semi && a._tomSem) h+='<div class="small">⚠️ Neste aparelho está tocando no tom original'+(_tomErroRend? ' — não consegui preparar o tom: '+escA(_tomErroRend) : (drvChaveApi()?'':' (falta a 🔑 chave do Google no Painel → Conectividade)'))+'.</div>';
       if(adm){
-        let op=''; for(let s=-6;s<=5;s++){ const n=tomNome(au.tom_pc+s,au.tom_modo); op+='<option value="'+s+'"'+(s===semi?' selected':'')+'>'+escA(n.pt)+' ('+escA(n.letra)+')'+(s? ' · '+(s>0?'+':'')+s+' semitom'+(Math.abs(s)>1?'s':'') : ' · original')+(Math.abs(s)>3?' ⚠️':'')+'</option>'; }
+        let op=''; for(let s=-6;s<=6;s++){ const n=tomNome(au.tom_pc+s,au.tom_modo); op+='<option value="'+s+'"'+(s===semi?' selected':'')+'>'+escA(n.pt)+' ('+escA(n.letra)+')'+(s? ' · '+(s>0?'+':'')+s+' semitom'+(Math.abs(s)>1?'s':'') : ' · original')+(Math.abs(s)>3?' ⚠️':'')+'</option>'; }
         h+='<div class="tb-r"><label>Tocar em</label><select onchange="tomEscolher(this.value)">'+op+'</select><button class="mini-btn sec" onclick="tomDetectar(1)" title="Analisar de novo">🔎</button></div>';
         if(mudou) h+='<div class="tb-salvar tb-sv"><div class="small">🎧 Ouvindo a prévia em <b>'+escA(at.letra)+'</b> — só você está ouvindo. Os membros continuam em <b>'+escA(ats.letra)+'</b> até você salvar.</div>'+
           '<div class="tb-bts"><button class="btn btn-primary" onclick="tomSalvarTom()">💾 SALVAR em '+escA(at.letra)+'</button><button class="btn btn-dark" onclick="tomCancelar()">Cancelar</button></div></div>';

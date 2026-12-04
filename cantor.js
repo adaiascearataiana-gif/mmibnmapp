@@ -266,13 +266,16 @@ function trChord(ch, st, flats){
     return trNote(m[1],st,flats)+m[2];
   }).join('/');
 }
+/* REGRA DO MINISTÉRIO (v163): a grafia dos acordes segue o tom em que a cifra está sendo mostrada.
+   Sustenidos: D (F#,C#) · E (F#,G#,C#,D#) · G · A · B (e menores relativos: Bm, F#m, C#m, G#m, Em, Am).
+   Bemóis: F (Bb) · Bb · Eb · Ab · Db · Gb (e Dm, Gm, Cm, Fm, Bbm, Ebm). Nunca A#, D#, G#... nos tons de bemol. */
+const FAM_MAJ=[0,1,0,1,0,1,1,0,1,0,1,0], FAM_MIN=[1,0,1,1,0,1,0,1,0,0,1,0];
+const NOME_MAJ=['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'], NOME_MIN=['C','C#','D','Eb','E','F','F#','G','G#','A','Bb','B'];
 function keyInfo(h, st){
-  const m=(h.tom||'C').match(/^([A-G][#b]?)(m?)/); if(!m) return {key:h.tom,flats:false};
-  let flats;
-  if(!st){ const k=m[1]+m[2]; flats = FLAT_KEYS.has(k) || /b/.test(m[1]); return {key:h.tom,flats}; }
-  const tryS = trNote(m[1],st,false)+m[2], tryF = trNote(m[1],st,true)+m[2];
-  flats = FLAT_KEYS.has(tryF) && !FLAT_KEYS.has(tryS);
-  return {key:(flats?tryF:tryS), flats};
+  const tom=h.tom||'C', m=tom.match(/^([A-G][#b]?)(m?)/); if(!m||IDX[m[1]]===undefined) return {key:h.tom,flats:false};
+  const menor=m[2]==='m', pc=(IDX[m[1]]+(st||0)+120)%12;
+  const key=(menor?NOME_MIN:NOME_MAJ)[pc]+(menor?'m':'');
+  return {key:(!st && !/^[A-G][#b]?m?$/.test(tom))? h.tom : key, flats:!!(menor?FAM_MIN:FAM_MAJ)[pc]};
 }
 
 /* ---------- linha com acordes alinhados às sílabas ---------- */

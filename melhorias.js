@@ -110,14 +110,18 @@ function primeiroAcorde(texto){
   for(const l of String(texto).split('\n')){ const t=l.trim().split(/\s+/).filter(Boolean); if(t.length&&t.every(x=>ehAcorde(x)||/^[|/.\-x()]+$/.test(x))){ const c=t.find(ehAcorde); if(c) return c.match(ACORDE); } }
   const b=String(texto).match(/\[([^\]\s]+)\]/); return b? b[1].match(ACORDE) : null;
 }
+/* REGRA DO MINISTÉRIO (v163): sustenidos só em D, E, G, A, B (e relativos menores); bemóis em F, Bb, Eb, Ab, Db, Gb. */
+const FAM_MAJ=[0,1,0,1,0,1,1,0,1,0,1,0], FAM_MIN=[1,0,1,1,0,1,0,1,0,0,1,0];
+function bemolDoTom(pc,menor){ return !!(menor?FAM_MIN:FAM_MAJ)[((pc%12)+12)%12]; }
+window.__bemolDoTom=bemolDoTom;
 function bemolNoDestino(texto,st){
-  const m=primeiroAcorde(texto); if(!m) return usaBemol(texto);
-  const menor=/^m(?!aj)/.test(m[2])?'m':'';
-  const alvo=nota(m[1],st,true)+menor;
-  return TONS_BEMOL.has(alvo);
+  let raiz,menor;
+  try{ const d=window.detectarTom? detectarTom(texto) : ''; const t=String(d||'').match(/^([A-G][#b]?)(m?)$/); if(t&&IDX[t[1]]!==undefined){ raiz=IDX[t[1]]; menor=t[2]==='m'; } }catch(_){}
+  if(raiz===undefined){ const m=primeiroAcorde(texto); if(!m) return usaBemol(texto); raiz=IDX[m[1]]; menor=/^m(?!aj)/.test(m[2]); }
+  return bemolDoTom(raiz+(st||0),menor);
 }
 function transporElemento(el,st){
-  if(!el||!st) return;
+  if(!el) return; st=st||0;      /* st=0: só reescreve a grafia (A#→Bb etc.) conforme o tom */
   const bem=bemolNoDestino(el.innerText||el.textContent||'',st);
   const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT,null); const ns=[]; while(w.nextNode()) ns.push(w.currentNode);
   ns.forEach(tn=>{ tn.nodeValue=transporTexto(tn.nodeValue,st,bem); });
@@ -176,7 +180,7 @@ function aplicaTomNaTela(id){
   if(!alvo || alvo.__orig==null){ const y=scrollY; abrirMusica(id,'cifra'); scrollTo(0,y); return; }
   const y=scrollY, h=alvo.offsetHeight; alvo.style.minHeight=h+'px';      /* segura a altura: a tela não pula */
   const st=stMus(id);
-  alvo.innerHTML=alvo.__orig; if(st) transporElemento(alvo,st);
+  alvo.innerHTML=alvo.__orig; transporElemento(alvo,st);
   try{ if(window.__marcarAcordes) window.__marcarAcordes(alvo); }catch(_){}
   scrollTo(0,y); requestAnimationFrame(()=>{ alvo.style.minHeight=''; scrollTo(0,y); });
   const tom=nomeTom(id); const doCulto=!Object.prototype.hasOwnProperty.call(trMus(),id) && st!==0;
@@ -232,7 +236,7 @@ function posMusica(){
   const ehCifra=(typeof abaAtual!=='undefined' && abaAtual==='cifra') && !!m.cifra;
   const st=stMus(m.id); const doCulto=!Object.prototype.hasOwnProperty.call(trMus(),m.id) && st!==0;
   if(ehCifra) alvo.__orig=alvo.innerHTML;          /* guarda o original para mudar o tom sem recarregar */
-  if(ehCifra && st) transporElemento(alvo,st);
+  if(ehCifra) transporElemento(alvo,st);
   let h='';
   if(ehCifra){
     const tom=nomeTom(m.id);

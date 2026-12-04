@@ -1,0 +1,55 @@
+ATUALIZAÇÃO v163 — MM IBNM
+(inclui tudo da v162: troca de tom lisa, sem picote, de -6 a +6)
+
+1) ESCALA DOS ACORDES NAS CIFRAS (todas as cifras, atuais e futuras)
+A grafia dos acordes segue o tom em que a cifra está sendo mostrada (também sem transpor):
+- SUSTENIDOS: D (F#, C#) · E (F#, G#, C#, D#) · G (F#, D#...) · A (C#, D#, G#) · B (C#, D#, F#, G#)
+  e os menores relativos: Bm, F#m, C#m, G#m, Em, Am.
+- BEMÓIS: F (Bb, nunca A#) · Bb · Eb · Ab · Db · Gb  e Dm, Gm, Cm, Fm, Bbm, Ebm.
+  Nesses tons NÃO aparece A#, D#, G#, C#, F#.
+- Exemplos: G → A usa sustenidos (C#7, F#m). A → Bb usa bemóis (Eb, F, Gm), nunca A#/D#.
+- O tom exibido também segue o padrão: Db, Eb, Gb, Ab, Bb (em vez de C#, D#, F#, G#, A#); menores: C#m, F#m, G#m, Ebm, Bbm.
+- Vale para: Cantor Cristão, Harpa Cristã, HCC, músicas/cifras do app, editor do ADM, Intro, tom do áudio.
+- Cifras antigas guardadas com a grafia misturada (ex.: A# em tom de Bb) aparecem corrigidas na tela
+  automaticamente; o texto guardado não é alterado.
+- Dúvida de regra: C maior/Am (sem acidentes) ficam com sustenidos nos acordes de passagem (ex.: E7/G#),
+  que é a grafia musical correta. Me avise se quiser bemóis também em C.
+
+2) CONFIGURAR NOTIFICAÇÕES (novo)
+- Tela "Configurar notificações": menu lateral e botão ⚙️ no topo da tela 🔔 Notificações.
+- Escolher uma por uma ou usar "Ligar todas" / "Desligar todas". Mostra "X de Y ligadas".
+- Tipos: escala, playlist, músicas novas, marcado em áudio, versículo, avisos do ADM, aniversários,
+  materiais de estudo, culto ao vivo, lembretes do cadastro (e confirmações de presença, só ADM).
+- Desligado = sem som, sem janela e sem aviso na barra do celular (o aviso continua guardado no 🔔).
+- As escolhas ficam salvas na conta (push_subs.prefs, já existente) e no aparelho. Não precisa de SQL.
+
+3) CHECK-UP (feito antes de entregar)
+- Sintaxe de todos os .js: OK. Arquivos citados no index.html e no sw.js existem: OK. manifest e JSON: OK.
+- Testes existentes (test_financeiro.js): todos passaram.
+- App aberto num navegador de teste: carrega sem erros de JavaScript.
+- Todos os acordes do Cantor Cristão (47.315) e da Harpa (40.521) conferidos em 10 transposições cada:
+  0 violações da regra de sustenidos/bemóis.
+- Troca de tom do áudio (v162): tom correto, duração idêntica, estéreo preservado, troca rápida e erro tratados.
+
+ARQUIVOS NO ZIP
+cantor.js, harpa.js, melhorias.js, extras.js (cifras/tons) · push.js (notificações) ·
+dsp_core.js, tom-worker.js, tom-audio.js (áudio) · index.html, sw.js (v163) · LEIA-MEs
+
+LINUX
+cd ~/mmibnmapp
+unzip -o ~/Downloads/mmibnmapp_atualizacao_v163.zip
+git status --short
+git add -A
+git commit -m "v163: escala dos acordes por tom, configurar notificacoes, tom liso"
+git push
+
+TERMUX
+termux-setup-storage
+cd ~/mmibnmapp
+unzip -o ~/storage/downloads/mmibnmapp_atualizacao_v163.zip
+git status --short
+git add -A
+git commit -m "v163: escala dos acordes por tom, configurar notificacoes, tom liso"
+git push
+
+Depois de publicar, feche e abra o app para carregar a v163.

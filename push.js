@@ -25,6 +25,19 @@ const TIPOS=[
   ['cadastro','📝 Lembretes do meu cadastro'],
   ['presenca','✅ Confirmações de presença (ADM)']
 ];
+const DESC={
+  escala:'Quando você for escalado ou a escala mudar.',
+  playlist:'Quando a ordem/lista de músicas do culto for montada ou mudar.',
+  musicas:'Quando uma música nova for adicionada ao app.',
+  audios:'Quando marcarem você em um áudio.',
+  versiculo:'Um versículo do dia, em horários variados.',
+  avisos:'Comunicados enviados pelos administradores.',
+  aniversarios:'Aniversariantes do Ministério.',
+  academia:'Quando chegar material novo de estudo.',
+  aovivo:'Quando um culto começar ao vivo.',
+  cadastro:'Lembretes para completar o seu perfil.',
+  presenca:'Quem confirmou ou não poderá ir na escala (só para ADM).'
+};
 function tipoDe(n){
   const l=String(n.link||''), t=(String(n.titulo||'')+' '+String(n.corpo||'')).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(), ic=n.ic||'';
   if(/^versiculo(?::|$)/.test(l) || /vers[ií]culo do momento/.test(t)) return 'versiculo';
@@ -128,9 +141,46 @@ if(typeof ROTAS!=='undefined'){
     ROTAS[r]=function(){ let h=_r.apply(this,arguments);
       /* troca o cartão antigo de notificações do perfil pelo novo */
       h=h.replace(/<div class="card"><h3>\s*(?:\\uD83D\\uDD14|🔔)\s*Notificações do app<\/h3>[\s\S]*?<\/div>/,'');
-      const k=r==='notificacoes'? h.indexOf('<div class="card av-som">') : h.lastIndexOf('</div>');
+      if(r==='notificacoes'){
+        const btn='<button type="button" class="mini-btn" style="margin-bottom:12px" onclick="go(\'notifconfig\')">⚙️ Configurar quais notificações receber</button>';
+        return h.replace(/(<div class="page-ttl">[^<]*<\/div>)/,'$1'+btn); }
+      const k=h.lastIndexOf('</div>');
       return k>=0? h.slice(0,k)+cartao()+h.slice(k) : h+cartao(); }; });
 }
+
+/* ---------- v163: tela própria "Configurar notificações" (escolher algumas ou todas) ---------- */
+function tiposVisiveis(){ return TIPOS.filter(([k])=>k!=='presenca'||(typeof ehAdmin==='function'&&ehAdmin())); }
+window.notifResumo=function(){
+  const el=$id('psResumo'); if(!el) return;
+  const ins=[...document.querySelectorAll('.ps-tipo input')]; const on=ins.filter(i=>i.checked).length;
+  el.textContent= on===0? 'Nenhuma notificação ligada' : (on===ins.length? 'Todas ligadas ('+on+')' : on+' de '+ins.length+' ligadas');
+};
+window.notifTodas=function(valor){
+  document.querySelectorAll('.ps-tipo input').forEach(i=>{ i.checked=!!valor; });
+  notifResumo(); salvarPrefsNotif();
+  toast(valor?'Todas as notificações ligadas.':'Todas as notificações desligadas.');
+};
+function cartaoConfig(){
+  const p=prefs(), tipos=tiposVisiveis();
+  const on=tipos.filter(([k])=>p[k]!==false).length;
+  return '<div class="card ps-card"><h3>Escolha o que você quer receber</h3>'+
+    '<div class="ps-topo"><span id="psResumo" class="ps-res">'+(on===0?'Nenhuma notificação ligada':on===tipos.length?'Todas ligadas ('+on+')':on+' de '+tipos.length+' ligadas')+'</span>'+
+    '<button type="button" class="mini-btn" onclick="notifTodas(true)">✅ Ligar todas</button><button type="button" class="mini-btn sec" onclick="notifTodas(false)">🔕 Desligar todas</button></div>'+
+    '<div class="ps-tipos">'+tipos.map(([k,t])=>'<label class="ps-tipo"><span>'+t+'<small class="ps-desc">'+(DESC[k]||'')+'</small></span><input type="checkbox" data-t="'+k+'" '+(p[k]===false?'':'checked')+' onchange="notifResumo();salvarPrefsNotif()"><i></i></label>').join('')+'</div>'+
+    '<p class="ps-dica">Desligado = não toca som, não abre janela e não vai para a barra do celular. O aviso continua guardado no 🔔 do app. Suas escolhas valem só para a sua conta.</p></div>';
+}
+if(typeof ROTAS!=='undefined'){
+  ROTAS.notifconfig=function(){
+    return '<div class="page"><div class="page-ttl">⚙️ Configurar notificações</div>'+
+      '<div class="card ps-card"><h3>🔔 Neste aparelho</h3>'+status()+'</div>'+
+      cartaoConfig()+
+      '<div class="card ps-card"><h3>🔊 Som</h3><p class="ps-dica" style="margin:0 0 8px">O som que toca quando chega um aviso com o app aberto é escolhido na tela de notificações.</p><button type="button" class="mini-btn" onclick="go(\'notificacoes\')">Abrir minhas notificações</button></div></div>';
+  };
+}
+/* item no menu lateral (Notificações/Perfil ficam fora do menu; esta tela fica a um toque) */
+try{ if(typeof MENU!=='undefined' && Array.isArray(MENU) && !MENU.some(m=>m.id==='notifconfig')){
+  const k=MENU.findIndex(m=>m.id==='ajuda');
+  MENU.splice(k>=0?k:MENU.length,0,{id:'notifconfig',ic:'\uD83D\uDD14',nm:'Configurar notificações'}); } }catch(_){}
 /* abriu pelo toque na notificação do celular: vai direto para a página */
 function abrePorParametro(){
   try{ const q=new URLSearchParams(location.search); const l=q.get('n'); if(!l) return;
@@ -153,5 +203,7 @@ const st=document.createElement('style'); st.textContent=`
 .ps-tipo input:checked+i{background:var(--verde-med)}
 .ps-tipo input:checked+i::after{left:21px}
 .ps-dica{font-size:11.5px;color:#7a8f86;margin-top:8px}
+.ps-desc{display:block;font-size:11.5px;color:#7a8f86;margin-top:2px;font-weight:400}
+.ps-topo{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:6px}.ps-res{flex:1 1 100%;font-size:13px;font-weight:800;color:#5d7c6e}
 `; document.head.appendChild(st);
 })();
