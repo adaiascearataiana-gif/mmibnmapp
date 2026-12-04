@@ -1,5 +1,5 @@
 /* Service Worker - Ministério de Música IBNM */
-const CACHE = 'mmibnm-v163';
+const CACHE = 'mmibnm-v164';
 const CORE = [
   './',
   './index.html',

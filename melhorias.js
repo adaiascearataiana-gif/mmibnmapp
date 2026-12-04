@@ -126,6 +126,57 @@ function transporElemento(el,st){
   const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT,null); const ns=[]; while(w.nextNode()) ns.push(w.currentNode);
   ns.forEach(tn=>{ tn.nodeValue=transporTexto(tn.nodeValue,st,bem); });
 }
+/* v163b — VISTA DA CIFRA: transpõe/normaliza LINHA POR LINHA e SEÇÃO POR SEÇÃO.
+   Músicas que mudam de tom no meio (ex.: refrão final sobe de A para Bb) mantêm cada trecho na grafia do SEU tom:
+   o trecho em A fica com sustenidos e o trecho em Bb fica com bemóis (nunca A#). */
+const ehHdrSecao = l => /^\s*\[[^\]]+\]\s*$/.test(l);
+function acordesDaLinha(l){
+  const k=[]; if(ehLinhaCifraX(l)) l.replace(/^\s*intro(?:du[cç][aã]o)?\s*[:\-–]\s*/i,'').trim().split(/\s+/).forEach(t=>{ if(ehAcorde(t.replace(/[(),]/g,''))) k.push(t); });
+  (l.match(/\[[^\]\s]+\]/g)||[]).forEach(c=>{ if(ehAcorde(c.slice(1,-1))) k.push(c); });
+  return k;
+}
+function ehLinhaCifraX(l){ try{ return !!(window.__ehLinhaDeAcordes? window.__ehLinhaDeAcordes(l) : window.__ehLinhaCifra&&window.__ehLinhaCifra(l)); }catch(_){ return false; } }
+function familiaLocal(texto,st){
+  try{ const d=window.detectarTom? detectarTom(texto) : ''; const t=String(d||'').match(/^([A-G][#b]?)(m?)$/);
+    if(t && IDX[t[1]]!==undefined) return bemolDoTom(IDX[t[1]]+(st||0), t[2]==='m'); }catch(_){}
+  return null;
+}
+function transporLinhas(ls,st){
+  st=st||0; const planos=ls.map(l=>String(l).replace(/[\uE000-\uE005]/g,''));
+  /* seções: cabeçalho [..] ou parágrafo (após linha em branco) */
+  const gr=[]; let atual=null, anteriorVazia=true;
+  planos.forEach((l,i)=>{
+    const vazia=l.trim()==='';
+    if(!vazia && (!atual || ehHdrSecao(l) || anteriorVazia)){ if(!(atual && !ehHdrSecao(l) && atual.soHdr)){ atual={ini:i,fim:i,linhas:[],soHdr:ehHdrSecao(l)}; gr.push(atual); } else atual.soHdr=false; }
+    if(atual && !vazia){ atual.fim=i; atual.linhas.push(l); if(!ehHdrSecao(l)) atual.soHdr=false; }
+    anteriorVazia=vazia;
+  });
+  const geral=bemolNoDestino(planos.join('\n'),st);
+  let prev=null; const fam=new Array(planos.length).fill(undefined);
+  gr.forEach(g=>{
+    const n=g.linhas.reduce((a,l)=>a+acordesDaLinha(l).length,0);
+    let f=n>=6? familiaLocal(g.linhas.join('\n'),st) : null;
+    if(f===null){ f= st? (prev!==null? prev : geral) : 'manter'; }
+    if(f!=='manter') prev=f;
+    for(let i=g.ini;i<=g.fim;i++) fam[i]=f;
+  });
+  let mudou=false;
+  const out=ls.map((l,i)=>{
+    const f=fam[i]; if(f===undefined || f==='manter') return l;
+    const plano=planos[i], novo=transporTexto(plano,st,f);
+    if(novo===plano) return l;
+    mudou=true; const marcas=(String(l).match(/[\uE000-\uE005]/g)||[]).join('');
+    return novo+marcas;
+  });
+  return {linhas:out, mudou};
+}
+function transporElementoVista(el,st){
+  if(!el) return; st=st||0;
+  let r; try{ r=transporLinhas(window.__linhasFmt(el),st); }catch(e){ r=null; }
+  if(!r || !window.__fmtRender){ transporElemento(el,st); return; }
+  if(r.mudou) el.innerHTML=window.__fmtRender(r.linhas,null).join('\n');
+}
+window.__transpVista=transporElementoVista;
 /* editor de cifra (ADM): substitui a versão antiga que não mexia em bemóis nem no baixo */
 if(typeof transpor==='function'){
   window.transpor=transpor=function(ev,passo){
@@ -180,7 +231,7 @@ function aplicaTomNaTela(id){
   if(!alvo || alvo.__orig==null){ const y=scrollY; abrirMusica(id,'cifra'); scrollTo(0,y); return; }
   const y=scrollY, h=alvo.offsetHeight; alvo.style.minHeight=h+'px';      /* segura a altura: a tela não pula */
   const st=stMus(id);
-  alvo.innerHTML=alvo.__orig; transporElemento(alvo,st);
+  alvo.innerHTML=alvo.__orig; transporElementoVista(alvo,st);
   try{ if(window.__marcarAcordes) window.__marcarAcordes(alvo); }catch(_){}
   scrollTo(0,y); requestAnimationFrame(()=>{ alvo.style.minHeight=''; scrollTo(0,y); });
   const tom=nomeTom(id); const doCulto=!Object.prototype.hasOwnProperty.call(trMus(),id) && st!==0;
@@ -236,7 +287,7 @@ function posMusica(){
   const ehCifra=(typeof abaAtual!=='undefined' && abaAtual==='cifra') && !!m.cifra;
   const st=stMus(m.id); const doCulto=!Object.prototype.hasOwnProperty.call(trMus(),m.id) && st!==0;
   if(ehCifra) alvo.__orig=alvo.innerHTML;          /* guarda o original para mudar o tom sem recarregar */
-  if(ehCifra) transporElemento(alvo,st);
+  if(ehCifra) transporElementoVista(alvo,st);
   let h='';
   if(ehCifra){
     const tom=nomeTom(m.id);

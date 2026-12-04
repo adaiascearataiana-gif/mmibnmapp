@@ -1,0 +1,43 @@
+ATUALIZAÇÃO v164 — MM IBNM
+CORREÇÃO: MÚSICA QUE MUDA DE TOM NO MEIO (ex.: A → Bb no último refrão)
+
+O QUE ESTAVA ERRADO (v163)
+- O app escolhia a grafia dos acordes pelo tom da música INTEIRA (A = sustenidos) e re-escrevia tudo assim.
+  O refrão final que o ADM escreveu em Bb virava A#, D#... e os acordes ainda ficavam grudados (F7A#, A#/DD#).
+
+O QUE MUDOU
+- A cifra agora é tratada linha por linha e SEÇÃO por seção ([Refrão], [1], parágrafos separados por linha em branco).
+  Cada trecho usa a grafia do SEU tom: trecho em A = sustenidos; trecho em Bb = bemóis.
+- Sem transpor: o que o ADM escreveu fica como está (Bb continua Bb). Só corrige grafia errada (ex.: A# em trecho de Bb).
+- Ao transpor (botões − / + do Tom): cada trecho sobe junto e mantém a grafia do tom de destino
+  (ex.: A → Bb usa bemóis; o refrão que estava em Bb vai para B e usa sustenidos).
+- O espaçamento entre os acordes é preservado (não gruda mais).
+- Trechos muito curtos (menos de 6 acordes) herdam a grafia do trecho anterior ao transpor.
+
+TESTES
+- Cifra de teste com 1ª parte em A e refrão final em Bb, nos formatos que o editor salva (texto puro, <div>, spans de acorde):
+  sem transpor mantém A e Bb; com +1 vira Bb e B; sem acordes colados. Cantor/Harpa: 0 violações (87.836 acordes x 10 tons).
+- Troca de tom do áudio, notificações e testes do Financeiro: OK.
+
+OBS.: o botão − / + do EDITOR (ADM) continua transpondo o texto inteiro de uma vez com uma única grafia.
+
+BANCO / SUPABASE: não precisa SQL.
+
+LINUX
+cd ~/mmibnmapp
+unzip -o ~/Downloads/mmibnmapp_atualizacao_v164.zip
+git status --short
+git add -A
+git commit -m "v164: cifra com mudanca de tom no meio respeita a grafia de cada trecho"
+git push
+
+TERMUX
+termux-setup-storage
+cd ~/mmibnmapp
+unzip -o ~/storage/downloads/mmibnmapp_atualizacao_v164.zip
+git status --short
+git add -A
+git commit -m "v164: cifra com mudanca de tom no meio respeita a grafia de cada trecho"
+git push
+
+Depois de publicar, feche e abra o app (se não atualizar, Perfil → atualizar app).
