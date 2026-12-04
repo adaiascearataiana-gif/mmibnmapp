@@ -314,6 +314,7 @@ if(typeof confirmarPresenca==='function'){
       const {error}=await sb.from('presencas').upsert(row,{onConflict:'user_id,semana'});
       if(error) return toast('Erro: '+error.message);
       if(!DB.presencas) DB.presencas={}; DB.presencas[u.email]=row;
+      try{ localStorage.setItem('ibnm_esc_resp_'+String(u.email||'').toLowerCase()+'_'+semana,status||'1'); }catch(_){}   /* v165: respondeu → o aviso não sobe mais */
       const ic=status==='confirmado'?'✅':'❌', titulo='Presença na escala';
       const txt=u.nome+(status==='confirmado'?' confirmou presença na escala desta semana.':' avisou que NÃO poderá participar nesta semana.')+(obs?' Obs.: '+obs:'');
       const emails=[...new Set((DB.usuarios||[]).filter(x=>x.admin && (x.email||'').toLowerCase()!==String(u.email||'').toLowerCase()).map(x=>(x.email||'').toLowerCase()).filter(Boolean))];
@@ -357,12 +358,31 @@ async function enviarAvisosEscala(){
 }
 window.enviarAvisosEscala=enviarAvisosEscala;
 /* janela prioritária ao abrir o app (a partir de segunda 00:01) até a pessoa responder */
-function popupEscala(){
-  const u=eu(); if(!u||$id('avEscala')||$id('cadGate')) return;
+/* v165 — a janela só aparece ENQUANTO a pessoa não respondeu, de tempos em tempos (a cada POPUP_ESCALA_HORAS).
+   Respondeu "Vou participar" ou "Não poderei" (neste ou em outro aparelho) → a janela some de vez nesta semana. */
+const POPUP_ESCALA_HORAS=3;
+let _popEscBusy=false;
+const chaveResp=u=>'ibnm_esc_resp_'+String(u.email||'').toLowerCase()+'_'+semanaISO();
+const chaveTs=u=>'ibnm_esc_pop_ts_'+String(u.email||'').toLowerCase()+'_'+semanaISO();
+async function jaRespondeuEscala(u){
+  try{ if(localStorage.getItem(chaveResp(u))) return true; }catch(_){}
+  if(typeof minhaPresenca==='function' && minhaPresenca()) return true;
+  try{   /* confere no servidor (respondeu em outro aparelho?) — se não der para conferir, não incomoda */
+    const {data,error}=await sb.from('presencas').select('status').eq('semana',semanaISO()).ilike('email',String(u.email||'')).limit(1);
+    if(error) return true;
+    if(data && data.length){ try{ localStorage.setItem(chaveResp(u),data[0].status||'1'); }catch(_){} return true; }
+  }catch(_){ return true; }
+  return false;
+}
+async function popupEscala(){
+  const u=eu(); if(!u||$id('avEscala')||$id('cadGate')||_popEscBusy) return;
   const i=window.__escIdxSemana? __escIdxSemana(0) : -1; if(i<0) return;
   const l=escalaAtiva().linhas[i]; if(!colsDoUsuarioNaLinha(l,u).length) return;
-  if(typeof minhaPresenca==='function' && minhaPresenca()) return;
-  const k='ibnm_esc_pop_'+u.email+'_'+semanaISO()+'_'+new Date().toDateString(); if(localStorage.getItem(k)) return;
+  try{ const ult=+localStorage.getItem(chaveTs(u))||0; if(Date.now()-ult < POPUP_ESCALA_HORAS*3600*1000) return; }catch(_){}
+  _popEscBusy=true;
+  try{ if(await jaRespondeuEscala(u)) return; } finally{ _popEscBusy=false; }
+  if($id('avEscala')||$id('cadGate')) return;
+  try{ localStorage.setItem(chaveTs(u),String(Date.now())); }catch(_){}
   const t=textoEscala(i,u), notaDev=funcaoDevocional(t.funcoes)?htmlNotaDevocional():'';
   const bg=document.createElement('div'); bg.className='av-bg'; bg.id='avEscala';
   bg.innerHTML='<div class="av-card esc" role="dialog" aria-modal="true"><button class="av-x" aria-label="Fechar">✕</button><div class="av-ic">📍</div><div class="av-tt">Você está na escala desta semana</div>'+
@@ -370,9 +390,9 @@ function popupEscala(){
     '<div class="av-bt"><button class="btn btn-primary" onclick="confirmarPresenca(\'confirmado\')">✅ Vou participar</button><button class="btn btn-dark" onclick="confirmarPresenca(\'ausente\')">❌ Não poderei</button></div>'+
     '<button class="av-lnk" onclick="document.getElementById(\'avEscala\').remove();go(\'escala\')">Ver a escala completa ›</button></div>';
   document.body.appendChild(bg);
-  const fechar=()=>{ localStorage.setItem(k,'1'); bg.remove(); setTimeout(proximo,250); };
+  const fechar=()=>{ bg.remove(); setTimeout(proximo,250); };
   bg.querySelector('.av-x').onclick=fechar;
-  const obs=new MutationObserver(()=>{ if(!bg.isConnected){ obs.disconnect(); localStorage.setItem(k,'1'); setTimeout(proximo,250); } }); obs.observe(document.body,{childList:true});
+  const obs=new MutationObserver(()=>{ if(!bg.isConnected){ obs.disconnect(); setTimeout(proximo,250); } }); obs.observe(document.body,{childList:true});
 }
 window.popupEscala=popupEscala;
 /* o sistema antigo (por aparelho) foi substituído por este */

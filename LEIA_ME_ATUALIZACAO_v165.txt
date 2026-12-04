@@ -1,0 +1,32 @@
+ATUALIZAÇÃO v165 — MM IBNM
+JANELA "VOCÊ ESTÁ NA ESCALA DESTA SEMANA" SÓ ENQUANTO NÃO RESPONDER
+
+COMO FUNCIONA AGORA
+- Enquanto a pessoa NÃO marcar "Vou participar" nem "Não poderei", a janela sobe de tempos em tempos:
+  no máximo 1 vez a cada 3 horas (constante POPUP_ESCALA_HORAS em avisos.js; dá para mudar).
+- Assim que marcar um dos dois, a janela some de vez naquela semana — também se a pessoa respondeu em OUTRO
+  aparelho (o app confere no servidor) ou pelo cartão da tela Escala.
+- Se o app não conseguir conferir se já respondeu (sem internet), não incomoda.
+- Antes: bastava a lista de presenças ainda estar carregando (ou fechar e abrir o app) para a janela voltar mesmo
+  depois de responder. Agora a resposta fica guardada no aparelho e é conferida no servidor.
+- Os lembretes empurrados (notificação do celular) não mudaram: o aviso da escala continua sendo 1 por semana.
+
+TESTES: 8 situações simuladas (sem resposta, intervalo, respondeu, respondeu em outro aparelho, sem conexão): OK.
+App carrega sem erros; testes do Financeiro OK. Não precisa SQL.
+
+LINUX
+cd ~/mmibnmapp
+unzip -o ~/Downloads/mmibnmapp_atualizacao_v165.zip
+git status --short
+git add -A
+git commit -m "v165: janela da escala so sobe ate a pessoa responder"
+git push
+
+TERMUX
+termux-setup-storage
+cd ~/mmibnmapp
+unzip -o ~/storage/downloads/mmibnmapp_atualizacao_v165.zip
+git status --short
+git add -A
+git commit -m "v165: janela da escala so sobe ate a pessoa responder"
+git push
