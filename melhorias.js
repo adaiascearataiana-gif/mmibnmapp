@@ -142,7 +142,8 @@ function familiaLocal(texto,st){
   return null;
 }
 function transporLinhas(ls,st){
-  st=st||0; const planos=ls.map(l=>String(l).replace(/[\uE000-\uE005]/g,''));
+  st=st||0;
+  if(!st) return {linhas:ls, mudou:false};   /* v166: SEM transpor, a cifra publicada é EXATAMENTE o que foi escrito na edição (Bb continua Bb) */ const planos=ls.map(l=>String(l).replace(/[\uE000-\uE005]/g,''));
   /* seções: cabeçalho [..] ou parágrafo (após linha em branco) */
   const gr=[]; let atual=null, anteriorVazia=true;
   planos.forEach((l,i)=>{
@@ -171,7 +172,7 @@ function transporLinhas(ls,st){
   return {linhas:out, mudou};
 }
 function transporElementoVista(el,st){
-  if(!el) return; st=st||0;
+  if(!el) return; st=st||0; if(!st) return;
   let r; try{ r=transporLinhas(window.__linhasFmt(el),st); }catch(e){ r=null; }
   if(!r || !window.__fmtRender){ transporElemento(el,st); return; }
   if(r.mudou) el.innerHTML=window.__fmtRender(r.linhas,null).join('\n');

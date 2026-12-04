@@ -1,0 +1,34 @@
+ATUALIZAÇÃO v166 — MM IBNM
+CIFRA PUBLICADA = EXATAMENTE O QUE FOI ESCRITO NA EDIÇÃO
+
+PROBLEMA
+- Na edição estava Bb; na cifra publicada aparecia A# (ex.: música no tom G com Bb, Bb9, C/Bb).
+  A v163 re-escrevia os acordes pela escala do tom mesmo SEM transpor.
+
+CORREÇÃO
+- Sem transpor (tom original): a cifra publicada mostra os acordes exatamente como foram salvos na edição.
+  Bb continua Bb, A# continua A#, em qualquer parte da música (inclusive acorde emprestado/mudança de tom).
+- A regra de escalas (sustenidos em D, E, G, A, B; bemóis em F, Bb, Eb, Ab, Db, Gb) vale quando a cifra é
+  TRANSPOSTA: cada trecho vai para o tom de destino com a grafia certa (ex.: A → Bb usa bemóis).
+- A regra continua automática nos hinos do Cantor Cristão, Harpa e HCC.
+- Para corrigir uma cifra antiga com grafia errada: edite e salve; a publicada passa a mostrar igual.
+
+TESTES: cifra em G com Bb/Bb9/C/Bb: sem transpor = idêntica à edição; com +2 transpõe certo (C, D9...).
+Janela de escala (v165) e testes do Financeiro: OK. Não precisa SQL.
+
+LINUX
+cd ~/mmibnmapp
+unzip -o ~/Downloads/mmibnmapp_atualizacao_v166.zip
+git status --short
+git add -A
+git commit -m "v166: cifra publicada igual a edicao (sem transpor nao re-escreve acordes)"
+git push
+
+TERMUX
+termux-setup-storage
+cd ~/mmibnmapp
+unzip -o ~/storage/downloads/mmibnmapp_atualizacao_v166.zip
+git status --short
+git add -A
+git commit -m "v166: cifra publicada igual a edicao (sem transpor nao re-escreve acordes)"
+git push
