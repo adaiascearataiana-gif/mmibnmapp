@@ -98,9 +98,10 @@ Deno.serve(async (req) => {
     let transientErrors = 0;
     await Promise.all(eligible.map(async (sub) => {
       try {
+        // v167: TTL de 6 h (antes 1 h: celular em repouso/Doze perdia o versículo) e urgência alta para chegar na hora.
         await webpush.sendNotification(sub.sub, payload, {
-          TTL: 3600,
-          urgency: "normal",
+          TTL: 21600,
+          urgency: "high",
         });
         successes++;
       } catch (err) {

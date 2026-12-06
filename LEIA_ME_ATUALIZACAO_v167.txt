@@ -1,0 +1,48 @@
+ATUALIZAÇÃO v167 — MM IBNM
+CHECK-UP E CORREÇÃO DA FREQUÊNCIA DO "VERSÍCULO DO MOMENTO"
+
+O QUE FOI CONFERIDO (pelo código; não tenho acesso ao seu Supabase)
+- Catálogo: 638 versículos no servidor e 638 no app, idênticos (nenhum versículo "sem tela" no app).
+- Envio: cron a cada minuto → função versiculo-push → Web Push. Lógica de reserva/tentativas correta.
+- Recebimento: app aberto = janela do versículo; app fechado = notificação na barra (cada uma com id próprio,
+  então uma não substitui a outra). Quem desliga "Versículos" na tela Configurar notificações não recebe.
+
+PROBLEMAS ENCONTRADOS (causas da baixa frequência)
+1) Horários sorteados nas 24 h: em simulação, 38% dos versículos caíam entre 22h e 7h (madrugada, ninguém vê).
+   E como o sorteio era livre, o MAIOR intervalo sem nenhum versículo era de ~8,4 h em média (até 16 h).
+2) Só 6 por dia, e menos de 4 em horário de vigília.
+3) A notificação expirava em 1 h (TTL) e tinha urgência normal: celular parado/economia de bateria (Doze) recebe
+   depois e o aviso já tinha vencido → o versículo simplesmente não aparecia.
+4) Se o servidor ficasse fora do ar, os versículos atrasados saíam fora de hora, um por minuto.
+
+CORREÇÕES
+- SQL_VERSICULO_FREQUENCIA_v167.sql: 8 versículos por dia entre 07:00 e 22:00, 1 sorteado em cada bloco de
+  ~112 min (nunca menos de 30 min entre dois, nunca grupo seguido nem buracos longos); descarta versículo
+  atrasado mais de 3 h; refaz a agenda de amanhã. (Quantidade e janela: c_qtd, c_ini, c_fim no começo da função.)
+- supabase/functions/versiculo-push/index.ts: TTL de 6 h e urgência alta.
+- SQL_VERSICULO_DIAGNOSTICO_v167.sql: 5 consultas só de leitura (agenda dos últimos 7 dias, cron, respostas da
+  função, quantos aparelhos recebem). Se continuar baixo, rode e me mande o resultado.
+
+O QUE VOCÊ PRECISA FAZER (só 2 passos no Supabase; o app não muda)
+1) Supabase → SQL Editor → cole e rode o conteúdo de SQL_VERSICULO_FREQUENCIA_v167.sql.
+   (Aparece "horarios_criados_amanha" = 8. A agenda de hoje continua como estava.)
+2) Supabase → Edge Functions → versiculo-push → Edit → cole o conteúdo de supabase/functions/versiculo-push/index.ts
+   → Deploy.  (Ou, com a CLI: supabase functions deploy versiculo-push)
+Para o app e o celular: nenhum ajuste. Quem quiser menos, desliga "Versículos" em Configurar notificações.
+
+LINUX
+cd ~/mmibnmapp
+unzip -o ~/Downloads/mmibnmapp_atualizacao_v167.zip
+git status --short
+git add -A
+git commit -m "v167: versiculo mais frequente (8/dia, 07h-22h), TTL 6h, diagnostico"
+git push
+
+TERMUX
+termux-setup-storage
+cd ~/mmibnmapp
+unzip -o ~/storage/downloads/mmibnmapp_atualizacao_v167.zip
+git status --short
+git add -A
+git commit -m "v167: versiculo mais frequente (8/dia, 07h-22h), TTL 6h, diagnostico"
+git push
