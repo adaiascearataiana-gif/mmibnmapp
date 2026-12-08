@@ -2302,14 +2302,16 @@ function cardPresenca(p){
   const badge = st==='confirmado'?'<span style="color:var(--verde-claro);font-weight:700">\u2705 Presença confirmada</span>'
     : st==='ausente'?'<span style="color:#c0392b;font-weight:700">\u274C Você avisou que não poderá</span>'
     : '<span style="color:#789">Ainda não confirmado</span>';
+  /* v168: o botão da resposta ATUAL fica desativado (não repete); o outro continua livre para trocar */
+  const dis=(q)=> st===q ? ' disabled aria-disabled="true" style="opacity:.45;cursor:not-allowed"' : '';
   return `<div class="card" style="border-left:4px solid var(--verde-claro)">
     <h3>\u270B Confirmar presença (esta semana)</h3>
     <p style="font-size:13px;color:#556;margin-bottom:8px">Status atual: ${badge}</p>
     <div class="field"><label>Observação (opcional)</label><input id="presObs" value="${esc((p&&p.obs)||'')}" placeholder="Ex.: chego um pouco atrasado"></div>
     <div style="display:flex;gap:10px">
-      <button class="btn btn-primary" onclick="confirmarPresenca('confirmado')">\u2705 Vou participar</button>
-      <button class="btn btn-dark" onclick="confirmarPresenca('ausente')">\u274C Não poderei</button>
-    </div></div>`;
+      <button class="btn btn-primary" onclick="confirmarPresenca('confirmado')"${dis('confirmado')}>\u2705 Vou participar</button>
+      <button class="btn btn-dark" onclick="confirmarPresenca('ausente')"${dis('ausente')}>\u274C Não poderei</button>
+    </div>${st?'<p style="font-size:12px;color:#789;margin-top:10px">Para trocar a resposta, toque no outro botão.</p>':''}</div>`;
 }
 function cardConfirmacoesAdm(){
   const idx=linhaVigenteIdx(); if(idx<0) return '';
@@ -2446,7 +2448,7 @@ async function salvarDriveCfg(){
   _gisTok=null; _gisExp=0; toast('Client ID salvo!'); go('admin');
 }
 /* ---------- PWA + NOTIFICACOES ---------- */
-window.APP_V='v166';
+window.APP_V='v169';
 /* Confere a versão direto na rede (sem depender do ciclo do service worker):
    se o sw.js estiver à frente do que está rodando, limpa os caches do app
    e recarrega — a página vem nova da rede e os scripts também. */

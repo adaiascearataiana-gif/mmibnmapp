@@ -1,0 +1,32 @@
+ATUALIZAÇÃO v169 — MM IBNM
+CONFIRMAÇÃO DE PRESENÇA: CADA RESPOSTA SÓ UMA VEZ, TROCA PELO OUTRO BOTÃO
+
+COMO FUNCIONA
+- Marcou "Vou participar": esse botão fica DESATIVADO (cinza); "Não poderei" continua ativo para trocar.
+- Marcou "Não poderei": esse botão fica DESATIVADO; "Vou participar" continua ativo para trocar.
+- Antes de responder, os dois ficam ativos.
+- Apertar várias vezes a mesma resposta não confirma de novo: não grava e não manda aviso repetido aos ADMs
+  (aparece "Sua presença já está confirmada." ou "Você já avisou que não poderá."). Vale também pela janela da
+  escala e pelo lembrete.
+- Só quando a pessoa troca para a outra resposta é que grava e avisa os ADMs.
+- Não precisa de SQL. (O botão "Liberar" do ADM, da versão anterior, foi retirado: não é mais necessário.)
+
+TESTES (navegador de teste, banco simulado): 3 estados do cartão; repetir 2x a mesma resposta = 0 gravações;
+trocar = 1 gravação; repetir de novo = bloqueado. Sem erros de JavaScript. Testes do Financeiro: OK.
+
+LINUX
+cd ~/mmibnmapp
+unzip -o ~/Downloads/mmibnmapp_atualizacao_v169.zip
+git status --short
+git add -A
+git commit -m "v169: presenca so confirma uma vez, troca pelo outro botao"
+git push
+
+TERMUX
+termux-setup-storage
+cd ~/mmibnmapp
+unzip -o ~/storage/downloads/mmibnmapp_atualizacao_v169.zip
+git status --short
+git add -A
+git commit -m "v169: presenca so confirma uma vez, troca pelo outro botao"
+git push
