@@ -1,0 +1,41 @@
+ATUALIZAÇÃO v172 — VÁRIOS ÁUDIOS POR NAIPE, EM UMA ÚNICA FILA
+
+LINK DO ZIP NO CHAT:
+sandbox:/home/user/mmibnmapp_atualizacao_v172.zip
+
+O QUE MUDA
+- Na aba Áudio da música, o ADM pode selecionar vários arquivos de uma vez para o mesmo naipe (Principal, Back 1 ou Back 2).
+- Cada áudio aparece separadamente na fila e tem seus próprios cantores e sua própria observação.
+- Também é possível acrescentar gravações, links ou marcações sem áudio à fila.
+- Depois de revisar os itens, toque em “Salvar N itens deste naipe” para enviar a fila junta. Os áudios já salvos continuam preservados e aparecem individualmente.
+- Cada pessoa marcada recebe aviso referente ao áudio correspondente, incluindo a observação daquele item.
+- A versão v172 também conserva as atualizações anteriores do v171 (eventos padrão no SETLIST) e do v170 (rótulo “Diminuto”).
+- Não requer SQL nem mudança de estrutura no Supabase. Os arquivos de áudio continuam sendo enviados ao Google Drive.
+
+COMO USAR
+1. Abra a aba Áudio de uma música como ADM.
+2. No naipe desejado, toque em “Selecionar áudio(s)” e escolha um ou vários arquivos.
+3. Preencha a observação e marque os cantores em cada cartão da fila. Você pode adicionar mais arquivos, gravações ou links antes de salvar.
+4. Toque no botão “Salvar N itens deste naipe”. Configure/conecte o Google Drive no Painel do ADM se o app solicitar.
+
+ARQUIVOS INCLUÍDOS
+- vozes.js
+- culto.js
+- extras.js
+- index.html
+- sw.js
+- este LEIA-ME
+
+INSTALAÇÃO E PUBLICAÇÃO PELO TERMUX
+Baixe o ZIP deste chat para a pasta Downloads e execute:
+
+termux-setup-storage
+cd ~/mmibnmapp
+unzip -o ~/storage/downloads/mmibnmapp_atualizacao_v172.zip
+git status --short
+git add vozes.js culto.js extras.js index.html sw.js LEIA_ME_ATUALIZACAO_v172.txt
+git commit -m "v172: fila de varios audios por naipe"
+git push
+
+Se o Termux disser que “unzip” não existe, rode: pkg install unzip -y
+Depois que o push concluir e o site publicar, feche e abra o app para carregar o cache v172.
