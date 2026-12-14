@@ -37,7 +37,7 @@ window.podeSetor=function(p){
 /* ---------- carregamento + tempo real ---------- */
 async function carregaFin(){
   try{ if(typeof sb==='undefined'||!sb) return;
-    const r1=await sb.from('financeiro').select('*').order('data',{ascending:false}).order('created_at',{ascending:false});
+    const r1=await buscarTudo(()=>sb.from('financeiro').select('*').order('data',{ascending:false}).order('created_at',{ascending:false}).order('id'));
     const r2=await sb.from('doacoes').select('*').order('criado_em',{ascending:false});
     const novos=JSON.stringify([(r1.data||[]).map(x=>[x.id,x.valor,x.status,x.anexo_url,x.descricao]),(r2.data||[]).map(x=>[x.id,x.status,x.valor,x.comprovante_url])]);
     FIN=r1.data||[]; DOA=r2.data||[]; _finCarregou=true;

@@ -71,7 +71,7 @@ window.tmpAcEditar = async function(){
   abrirModal('<h3>✏️ Editar registros</h3><div class="tmp-ac-dica">Toque em ✏️ para editar os campos. Use 🗑 ao lado do lápis para excluir.</div><div id="tmpAcBox">Carregando…</div>'+
     '<div class="modal-acts"><button class="btn btn-dark" onclick="fecharModal()">Fechar</button></div>');
   try{
-    const {data, error} = await sb.from('musicas_cantadas').select('*').order('ordem',{ascending:true}).limit(10000);
+    const {data, error} = await buscarTudo(() => sb.from('musicas_cantadas').select('*').order('ordem',{ascending:true}).order('id'));
     if(error) throw error;
     _regs = data||[];
   }catch(err){ _regs = []; const b=document.getElementById('tmpAcBox'); if(b) b.innerHTML='<b>Erro:</b> '+e(err.message||err); return; }

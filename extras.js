@@ -218,7 +218,7 @@ async function saldoMembro(){
 async function graficoFin(){
   const box=document.getElementById('exFin'); if(!box||typeof sb==='undefined') return;
   try{
-    const {data:rs,error}=await sb.from('financeiro').select('tipo,valor,data'); if(error) throw error;
+    const {data:rs,error}=await buscarTudo(()=>sb.from('financeiro').select('tipo,valor,data').order('id')); if(error) throw error;
     const hoje=new Date(); const ms=[]; for(let i=5;i>=0;i--){ const d=new Date(hoje.getFullYear(),hoje.getMonth()-i,1); ms.push({k:d.getFullYear()+'-'+d.getMonth(),n:MESES[d.getMonth()],en:0,sa:0}); }
     (rs||[]).forEach(r=>{ const d=data(r.data); if(!d) return; const m=ms.find(x=>x.k===d.getFullYear()+'-'+d.getMonth()); if(!m) return; if(r.tipo==='entrada') m.en+=Number(r.valor)||0; else m.sa+=Number(r.valor)||0; });
     const mx=Math.max(1,...ms.map(m=>Math.max(m.en,m.sa)));
@@ -1032,7 +1032,7 @@ window.hccAbrir=function(n,manter){
     '<div class="cc-tools">'+
 
       (adm?'<button class="tog cc-setlist" onclick="enviarPraPlaylist(\'hcc:'+n+'\')">➕ Enviar para o SETLIST</button>':'')+
-      ((typeof window.abrirEstatisticasMusica==='function')?'<button class="tog" onclick="abrirEstatisticasMusica(\''+e(h.titulo).replace(/'/g,"\\'")+'\',\'HCC\')">📊 Estatísticas</button>':'')+
+      ((typeof window.abrirEstatisticasMusica==='function')?'<button class="tog" onclick="abrirEstatisticasMusica(\''+escJs(h.titulo)+'\',\'HCC\')">📊 Estatísticas</button>':'')+
       (h.texto&&key?'<span class="chip"><button onclick="hccTransp('+n+',-1)" aria-label="Baixar meio tom">−</button><span class="lbl">Tom <b>'+e(key)+'</b></span><button onclick="hccTransp('+n+',1)" aria-label="Subir meio tom">+</button></span>':'')+
       (h.texto?'<button class="tog" id="tsc" aria-pressed="'+(_hccScroll?'true':'false')+'" onclick="hccScroll()">'+(_hccScroll?'⏸ Pausar rolagem':'▶ Rolagem')+'</button>':'')+
       '<button class="tog cc-part">📜 PARTITURA</button>'+
@@ -3767,7 +3767,7 @@ window.abrirFerramentaAudioHino=function(livroForcado,numForcado){
     ? '<div class="empty"><div class="big">🎧</div>Nenhum áudio disponível ainda.</div>'
     : '<div class="player"><div class="pt" id="plNome">'+e(primeiro.nome)+'</div><div class="pa">'+e(h.titulo)+'</div>'
       +'<audio id="plAudio" controls preload="auto" src="'+e(primeiro.url)+'"></audio>'
-      +(lista.length>1? '<div class="player-list">'+lista.map((a,i)=>'<button class="'+(i===0?'playing':'')+'" onclick="tocar(\''+e(a.url).replace(/'/g,"\\'")+'\',this,\''+e(a.nome).replace(/'/g,"\\'")+'\')">▶ '+e(a.nome)+'</button>').join('')+'</div>' : '');
+      +(lista.length>1? '<div class="player-list">'+lista.map((a,i)=>'<button class="'+(i===0?'playing':'')+'" onclick="tocar(\''+escJs(a.url)+'\',this,\''+escJs(a.nome)+'\')">▶ '+e(a.nome)+'</button>').join('')+'</div>' : '');
   const itensAdm = adm? lista.map((a,i)=>'<div class="info-row"><span class="v" style="font-weight:600">🎧 '+e(a.nome)+'</span><button class="mini-btn sec" onclick="haRemover(\''+L+'\','+h.n+','+i+')">Remover</button></div>').join('') : '';
   const corpoAdm = adm? (
     '<div class="field"><label>Nome do áudio</label><input id="haNome" placeholder="Ex.: Voz guia"></div>'+

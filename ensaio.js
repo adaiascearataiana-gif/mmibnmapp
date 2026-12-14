@@ -134,7 +134,7 @@ function _detalhe(en){
     h+='<div class="es-sub">✅ Presença (toque para marcar) · '+pres.length+'/'+membros.length+'</div>';
     h+= membros.length? '<div class="es-rows">'+membros.map(u=>{
         const on=pres.indexOf(u.email)>=0;
-        return '<div class="es-r '+(on?'on':'')+'" onclick="esToggleP(\''+e(u.email)+'\')"><span class="tx">'+e(u.nome||u.email)+'</span><b>'+(on?'✔':'')+'</b></div>';
+        return '<div class="es-r '+(on?'on':'')+'" onclick="esToggleP(\''+escJs(u.email)+'\')"><span class="tx">'+e(u.nome||u.email)+'</span><b>'+(on?'✔':'')+'</b></div>';
       }).join('')+'</div>' : '<div class="empty">Sem membros carregados.</div>';
   } else {
     h+='<div class="es-sub">✅ Presentes: '+pres.length+'/'+membros.length+'</div>';

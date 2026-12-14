@@ -454,6 +454,24 @@ function ehAdmin(){ const u=usuarioAtual(); return u && u.admin; }
 /* ---------- Helpers ---------- */
 const $ = s=>document.querySelector(s);
 function esc(t){ return String(t||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+/* Texto que vai DENTRO de uma string JS num atributo (onclick="f('...')").
+   O esc() sozinho não basta: o navegador desfaz o &#39; antes de rodar o JS,
+   e um ' no texto fecha a string (quebra o botão ou executa código).
+   Aqui o texto é escapado primeiro para JS e depois para HTML. */
+function escJs(t){ return esc(String(t==null?'':t).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'\\"').replace(/\r?\n|\r|\u2028|\u2029/g,' ')); }
+/* O Supabase devolve no MÁXIMO 1000 linhas por consulta (sem avisar). Para
+   tabelas que crescem (músicas, histórico, financeiro), busca de 1000 em 1000
+   até acabar. `fazQuery` monta a consulta COM .order() (ordem estável entre
+   as páginas). Devolve {data, error} como o supabase-js. */
+async function buscarTudo(fazQuery, tam){
+  tam=tam||1000; const out=[];
+  for(let ini=0;;ini+=tam){
+    const {data,error}=await fazQuery().range(ini,ini+tam-1);
+    if(error) return {data:null,error};
+    const pg=data||[]; out.push(...pg);
+    if(pg.length<tam) return {data:out,error:null};
+  }
+}
 function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
 function hashSenha(s){ let h=5381; for(let i=0;i<s.length;i++) h=((h<<5)+h)+s.charCodeAt(i); return 'h'+(h>>>0).toString(36); }
 function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('show'),3200); }
@@ -1256,7 +1274,7 @@ function renderMusica(){
       ${yt}
       ${adm?`<button class="mini-btn" style="margin-bottom:10px" onclick="editorCifra('${m.id}')">\u270F\uFE0F Editar cifra</button>${m.cifra?`<button class="mini-btn sec" style="margin-bottom:10px;margin-left:6px" onclick="excluirMusicaCifra('${m.id}')">\uD83D\uDDD1\uFE0F Excluir cifra</button>`:''}`:''}
       <div class="zoom-bar"><button type="button" onclick="zoomView(-1)">A−</button><span class="zh">Tamanho</span><button type="button" onclick="zoomView(1)">A+</button><button type="button" class="rst" onclick="zoomView(0)">Resetar</button></div>
-      ${part?`<button class="mini-btn" style="margin-bottom:10px" onclick="abrirPartitura('${part}','${esc(m.titulo).replace(/'/g,'\'')}')">\uD83D\uDCDC PARTITURA</button>`:''}
+      ${part?`<button class="mini-btn" style="margin-bottom:10px" onclick="abrirPartitura('${escJs(part)}','${escJs(m.titulo)}')">\uD83D\uDCDC PARTITURA</button>`:''}
       <div class="cifra-box" id="zoomTarget" data-base="14">${m.cifra? renderCifraView(m.cifra) : '<span style="color:#aab">Cifra ainda não cadastrada.</span>'}</div>`;
   } else if(abaAtual==='letra'){
     corpo = `
@@ -1272,14 +1290,14 @@ function renderMusica(){
       <span class="star ${fav?'on':''}" onclick="toggleFav('${m.id}')">\u2605</span></div>
     <div class="tabs3">
       <button class="${abaAtual==='cifra'?'active':''}" onclick="abrirMusica('${m.id}','cifra')"><span class="ic">\uD83C\uDFBC</span>Cifra</button>
-      ${part?`<button onclick="abrirPartitura('${part}','${esc(m.titulo).replace(/'/g,'\'')}')"><span class="ic">\uD83D\uDCD6</span>Partitura</button>`:''}
+      ${part?`<button onclick="abrirPartitura('${escJs(part)}','${escJs(m.titulo)}')"><span class="ic">\uD83D\uDCD6</span>Partitura</button>`:''}
       <button class="${abaAtual==='letra'?'active':''}" onclick="abrirMusica('${m.id}','letra')"><span class="ic">\uD83D\uDCDD</span>Letra</button>
       <button class="${abaAtual==='audio'?'active':''}" onclick="abrirMusica('${m.id}','audio')"><span class="ic">\uD83C\uDFA7</span>Áudio</button></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 2px">
       ${adm?`<button class="mini-btn" style="margin:0" onclick="enviarPraPlaylist('${m.id}')">➕ Enviar para o SETLIST</button>`:''}
       <button class="mini-btn" style="margin:0" onclick="projetar('${m.id}')">📺 Projetar</button>
       <button class="mini-btn" style="margin:0" onclick="musWhats('${m.id}')">📱 WhatsApp</button>
-      ${(typeof window.abrirEstatisticasMusica==='function')?`<button class="mini-btn" style="margin:0" onclick="abrirEstatisticasMusica('${esc(m.titulo).replace(/'/g,"\\'")}')">📊 Estatísticas</button>`:''}</div>
+      ${(typeof window.abrirEstatisticasMusica==='function')?`<button class="mini-btn" style="margin:0" onclick="abrirEstatisticasMusica('${escJs(m.titulo)}')">📊 Estatísticas</button>`:''}</div>
     ${corpo}</div>`;
 }
 function realcaCifra(txt){ // realca acordes (linhas com padrao de acordes)
@@ -1336,7 +1354,7 @@ function renderPlayer(m){
   return `<div class="player">
     <div class="pt" id="plNome">${esc(primeiro.nome)}</div><div class="pa">${esc(m.titulo)}</div>
     <audio id="plAudio" controls autoplay src="${esc(primeiro.url)}"></audio>
-    ${audios.length>1? `<div class="player-list">${audios.map((a,i)=>`<button class="${i===0?'playing':''}" onclick="tocar('${esc(a.url)}',this,'${esc(a.nome)}')">\u25B6 ${esc(a.nome)}</button>`).join('')}</div>`:''}
+    ${audios.length>1? `<div class="player-list">${audios.map((a,i)=>`<button class="${i===0?'playing':''}" onclick="tocar('${escJs(a.url)}',this,'${escJs(a.nome)}')">\u25B6 ${esc(a.nome)}</button>`).join('')}</div>`:''}
   </div>`;
 }
 function tocar(url,btn,nome){ const a=$('#plAudio'); a.src=url; a.play(); $('#plNome').textContent=nome;
@@ -1684,7 +1702,7 @@ ROTAS.admin = function(){ if(!ehAdmin()) return '<div class="empty">Acesso restr
     ${cardSimulacao()}
     <div class="card"><h3>Membros (${us.length})</h3>
       ${us.map(u=>`<div class="info-row"><span class="v" style="font-weight:700;text-align:left">${esc(u.nome)}${u.admin?' <span class="admin-tag">ADM</span>':''}<br><span style="font-weight:400;font-size:12px;color:#789">${esc(u.email)}</span></span>
-        <span>${u.email!==usuarioAtual().email?`<button class="mini-btn sec" onclick="toggleAdmin('${esc(u.email)}')">${u.admin?'Remover ADM':'Tornar ADM'}</button>`:''}</span></div>`).join('')}
+        <span>${u.email!==usuarioAtual().email?`<button class="mini-btn sec" onclick="toggleAdmin('${escJs(u.email)}')">${u.admin?'Remover ADM':'Tornar ADM'}</button>`:''}</span></div>`).join('')}
     </div>
     ${typeof cardSetores==='function'?cardSetores():''}
     <div class="card"><h3>Resumo</h3>
@@ -2307,11 +2325,11 @@ function cardPresenca(p){
   return `<div class="card" style="border-left:4px solid var(--verde-claro)">
     <h3>\u270B Confirmar presença (esta semana)</h3>
     <p style="font-size:13px;color:#556;margin-bottom:8px">Status atual: ${badge}</p>
-    <div class="field"><label>Observação (opcional)</label><input id="presObs" value="${esc((p&&p.obs)||'')}" placeholder="Ex.: chego um pouco atrasado"></div>
+    <div class="field"><label>Observação (opcional)</label><input id="presObs" value="${esc((p&&p.obs)||'')}" oninput="document.querySelectorAll('.pres-bt').forEach(b=>{b.disabled=false;b.removeAttribute('aria-disabled');b.style.opacity='';b.style.cursor='';})" placeholder="Ex.: chego um pouco atrasado"></div>
     <div style="display:flex;gap:10px">
-      <button class="btn btn-primary" onclick="confirmarPresenca('confirmado')"${dis('confirmado')}>\u2705 Vou participar</button>
-      <button class="btn btn-dark" onclick="confirmarPresenca('ausente')"${dis('ausente')}>\u274C Não poderei</button>
-    </div>${st?'<p style="font-size:12px;color:#789;margin-top:10px">Para trocar a resposta, toque no outro botão.</p>':''}</div>`;
+      <button class="btn btn-primary pres-bt" onclick="confirmarPresenca('confirmado')"${dis('confirmado')}>\u2705 Vou participar</button>
+      <button class="btn btn-dark pres-bt" onclick="confirmarPresenca('ausente')"${dis('ausente')}>\u274C Não poderei</button>
+    </div>${st?'<p style="font-size:12px;color:#789;margin-top:10px">Para trocar a resposta, toque no outro botão. Mudou só a observação? Edite e toque de novo.</p>':''}</div>`;
 }
 function cardConfirmacoesAdm(){
   const idx=linhaVigenteIdx(); if(idx<0) return '';
@@ -2448,7 +2466,7 @@ async function salvarDriveCfg(){
   _gisTok=null; _gisExp=0; toast('Client ID salvo!'); go('admin');
 }
 /* ---------- PWA + NOTIFICACOES ---------- */
-window.APP_V='v171';
+window.APP_V='v172';
 /* Confere a versão direto na rede (sem depender do ciclo do service worker):
    se o sw.js estiver à frente do que está rodando, limpa os caches do app
    e recarrega — a página vem nova da rede e os scripts também. */

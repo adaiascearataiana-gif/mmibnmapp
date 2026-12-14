@@ -307,7 +307,7 @@ if(typeof confirmarPresenca==='function'){
   window.confirmarPresenca=confirmarPresenca=async function(status){
     const u=eu(); if(!u) return;
     if(_presencaEmEnvio) return;
-    { const ja=(typeof minhaPresenca==='function')&&minhaPresenca(); if(ja&&ja.status===status){ const p0=$id('avEscala'); if(p0) p0.remove(); return toast(status==='confirmado'?'Sua presença já está confirmada.':'Você já avisou que não poderá.'); } }   /* v168: não repete a mesma resposta; trocar para a outra é permitido */
+    { const ja=(typeof minhaPresenca==='function')&&minhaPresenca(); const obsNova=(($id('presObs')&&$id('presObs').value)||'').trim(); if(ja&&ja.status===status&&String(ja.obs||'').trim()===obsNova){ const p0=$id('avEscala'); if(p0) p0.remove(); return toast(status==='confirmado'?'Sua presença já está confirmada.':'Você já avisou que não poderá.'); } }   /* v168: não repete a mesma resposta (mas deixa só atualizar a observação); trocar para a outra é permitido */
     _presencaEmEnvio=true;
     try{
       const obs=(($id('presObs')&&$id('presObs').value)||'').trim(); const semana=semanaISO();

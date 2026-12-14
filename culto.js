@@ -322,40 +322,45 @@ function linhaCantada(id,ev,sl){
   return {data,dia,evento,musica:m.titulo||'',artista:m.artista||'',tom:v?rotuloSemitom(v):'',web:m.youtube||''};
 }
 /* Grava os eventos do setlist em "Músicas já cantadas" (idempotente):
-   só insere música+data que ainda não existe. Chamado SOMENTE pelo
-   concluirEvento (sem histórico ao montar/publicar a playlist). */
-let _gravandoEv=false;
-async function gravarEventos(sl){
-  if(!sl||!Array.isArray(sl.eventos)||!sl.eventos.length) return 0;
-  if(_gravandoEv) return 0;
-  _gravandoEv=true;
-  try{
-    const normC=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
-    const ex=await sb.from('musicas_cantadas').select('musica,data').limit(10000);
-    if(ex.error) throw ex.error;
-    const tem=new Set((ex.data||[]).map(r=>normC(r.musica)+'|'+String(r.data||'').trim()));
-    const rows=[];
-    (sl.eventos||[]).forEach(ev=>{
-      if(!ev||!(ev.itens||[]).length) return;
-      ev.itens.forEach(id=>{
-        const r=linhaCantada(id,ev,sl);
-        if(!r.musica||!r.data) return;
-        const k=normC(r.musica)+'|'+String(r.data).trim();
-        if(tem.has(k)) return;
-        tem.add(k);
-        rows.push(r);
-      });
-    });
-    if(!rows.length) return 0;
-    const ult=await sb.from('musicas_cantadas').select('ordem').order('ordem',{ascending:false}).limit(1);
-    if(ult.error) throw ult.error;
-    const base=(ult.data&&ult.data[0]&&typeof ult.data[0].ordem==='number')? ult.data[0].ordem : 0;
-    rows.forEach((r,k)=>{ r.ordem=base+k+1; });
-    const {error}=await sb.from('musicas_cantadas').insert(rows);
-    if(error) throw error;
-    try{ if(typeof cloudCantadas==='function') await cloudCantadas(); }catch(_){}
-    return rows.length;
-  }finally{ _gravandoEv=false; }
+   só insere música+data+evento que ainda não existe. Chamado pelo
+   concluirEvento e pelo autoConcluirVencidos.
+   - A chave inclui o EVENTO: a mesma música cantada de manhã e à noite
+     no mesmo dia entra duas vezes (antes a segunda se perdia).
+   - Confere só as datas envolvidas (antes baixava a tabela toda, e o
+     Supabase corta em 1000 linhas: passava a duplicar).
+   - Se já houver uma gravação em andamento, ESPERA a vez (antes devolvia 0
+     e quem chamou marcava o evento como concluído sem gravar nada). */
+let _filaEv=Promise.resolve();
+function gravarEventos(sl){
+  if(!sl||!Array.isArray(sl.eventos)||!sl.eventos.length) return Promise.resolve(0);
+  const p=_filaEv.then(()=>_gravarEventos(sl));
+  _filaEv=p.catch(()=>{});
+  return p;
+}
+async function _gravarEventos(sl){
+  const normC=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+  const chave=r=>normC(r.musica)+'|'+String(r.data||'').trim()+'|'+normC(r.evento);
+  const cand=[];
+  (sl.eventos||[]).forEach(ev=>{
+    if(!ev||!(ev.itens||[]).length) return;
+    ev.itens.forEach(id=>{ const r=linhaCantada(id,ev,sl); if(r.musica&&r.data) cand.push(r); });
+  });
+  if(!cand.length) return 0;
+  const datas=[...new Set(cand.map(r=>String(r.data).trim()))];
+  const ex=await sb.from('musicas_cantadas').select('musica,data,evento').in('data',datas);
+  if(ex.error) throw ex.error;
+  const tem=new Set((ex.data||[]).map(chave));
+  const rows=[];
+  cand.forEach(r=>{ const k=chave(r); if(tem.has(k)) return; tem.add(k); rows.push(r); });
+  if(!rows.length) return 0;
+  const ult=await sb.from('musicas_cantadas').select('ordem').order('ordem',{ascending:false}).limit(1);
+  if(ult.error) throw ult.error;
+  const base=(ult.data&&ult.data[0]&&typeof ult.data[0].ordem==='number')? ult.data[0].ordem : 0;
+  rows.forEach((r,k)=>{ r.ordem=base+k+1; });
+  const {error}=await sb.from('musicas_cantadas').insert(rows);
+  if(error) throw error;
+  try{ if(typeof cloudCantadas==='function') await cloudCantadas(); }catch(_){}
+  return rows.length;
 }
 /* AUTO: conclui sozinho qualquer evento cuja data já passou e que ninguém
    encerrou manualmente (ADM esqueceu de tocar em "CONCLUIR EVENTO") — grava

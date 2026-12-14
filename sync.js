@@ -43,9 +43,9 @@ async function cloudMusicasEco(){
   await _confere;
   /* por segurança, 1 vez por semana baixa tudo de novo */
   if(MUS && MUS.rows && TEM_UPD && Date.now()-(MUS.full||0)<7*864e5){
-    const novos=await sb.from('musicas').select('*').gt('updated_at',MUS.max||'1970-01-01');
+    const novos=await buscarTudo(()=>sb.from('musicas').select('*').gt('updated_at',MUS.max||'1970-01-01').order('id'));
     if(!novos.error){
-      const ids=await sb.from('musicas').select('id');
+      const ids=await buscarTudo(()=>sb.from('musicas').select('id').order('id'));   /* sem paginar, >1000 músicas apagava as que não vinham */
       if(!ids.error){
         const vivos=new Set((ids.data||[]).map(r=>String(r.id)));
         Object.keys(MUS.rows).forEach(k=>{ if(!vivos.has(String(k))) delete MUS.rows[k]; });
@@ -58,7 +58,7 @@ async function cloudMusicasEco(){
       }
     } else if(semCol(novos.error)) marcaSemUpd();
   }
-  const {data,error}=await sb.from('musicas').select('*');
+  const {data,error}=await buscarTudo(()=>sb.from('musicas').select('*').order('id'));
   if(error) return;
   MUS={rows:{},max:'',full:Date.now()}; (data||[]).forEach(r=>MUS.rows[r.id]=r); MUS.max=maxUpd(data||[]);
   ST.musicas=(data||[]).length; aplicaMusicas(MUS.rows); IDB.set('musicas',MUS);
@@ -108,7 +108,7 @@ async function cloudCantadasEco(forcar){
       const c=await sb.from('musicas_cantadas').select('id',{count:'exact',head:true});
       if(!c.error && c.count===cache.n){ if(cache.rows.length) MUSICAS_CANTADAS=cache.rows; ST.cantadas=0; return; }
     }
-    const {data,error}=await sb.from('musicas_cantadas').select('*').order('ordem',{ascending:true});
+    const {data,error}=await buscarTudo(()=>sb.from('musicas_cantadas').select('*').order('ordem',{ascending:true}).order('id'));
     if(error) return;
     if(data && data.length){ MUSICAS_CANTADAS=data.map(mapCant); }
     ST.cantadas=(data||[]).length;
