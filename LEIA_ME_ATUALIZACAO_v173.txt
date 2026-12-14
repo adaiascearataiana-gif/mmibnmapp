@@ -1,0 +1,41 @@
+ATUALIZAÇÃO v173 — EDITAR CANTORES E OBSERVAÇÃO DOS ÁUDIOS SALVOS
+
+LINK DO ZIP NO CHAT:
+sandbox:/home/user/mmibnmapp_atualizacao_v173.zip
+
+O QUE MUDA
+- Cada áudio já salvo agora tem a ação “✏️ Editar”.
+- O ADM pode trocar, remover ou acrescentar quem vai cantar (mais de uma pessoa por áudio) e alterar ou apagar a observação daquele áudio.
+- As alterações ficam no cartão do áudio correspondente e são salvas no Supabase; o arquivo de áudio e os demais registros são preservados.
+- Cantores recém-adicionados recebem aviso. Quem já estava marcado não recebe notificação duplicada pela edição.
+- Mantém a fila da v172 para selecionar vários arquivos e salvar vários áudios por naipe, com observações e cantores independentes.
+- Também mantém os eventos padrão do SETLIST (v171) e o botão “Diminuto” (v170).
+- Não requer SQL nem mudança de estrutura no Supabase.
+
+COMO USAR
+1. Abra a aba Áudio da música como ADM.
+2. No cartão do áudio salvo, toque em “✏️ Editar”.
+3. Para trocar cantores, remova os nomes atuais no X e pesquise/adicione os novos pela lista. Para mudar a observação, edite o campo correspondente.
+4. Toque em “Salvar alterações”. “Cancelar” descarta o que ainda não foi salvo.
+
+ARQUIVOS INCLUÍDOS
+- vozes.js
+- culto.js
+- extras.js
+- index.html
+- sw.js
+- este LEIA-ME
+
+INSTALAÇÃO E PUBLICAÇÃO PELO TERMUX
+Baixe o ZIP deste chat para a pasta Downloads e execute:
+
+termux-setup-storage
+cd ~/mmibnmapp
+unzip -o ~/storage/downloads/mmibnmapp_atualizacao_v173.zip
+git status --short
+git add vozes.js culto.js extras.js index.html sw.js LEIA_ME_ATUALIZACAO_v173.txt
+git commit -m "v173: editar cantores e observacao dos audios"
+git push
+
+Se o Termux disser que “unzip” não existe, rode: pkg install unzip -y
+Depois que o push concluir e o site publicar, feche e abra o app para carregar o cache v173.

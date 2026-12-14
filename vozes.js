@@ -1,5 +1,5 @@
 /* ============================================================
-   MM IBNM — Áudios por voz (v1.4.0 · fila de vários áudios por naipe)
+   MM IBNM — Áudios por voz (v1.5.0 · edição de cantores/observação e fila por naipe)
    Na aba Áudio de cada música (ADM): PRINCIPAL, BACK 1 e BACK 2.
    É possível selecionar vários arquivos de uma vez, gravar áudios
    ou adicionar links; cada item da fila tem observação e cantores
@@ -16,12 +16,17 @@ const SLOTS=[['principal','🎤 PRINCIPAL'],['back1','🎶 BACK 1'],['back2','�
 const NOME_SLOT={principal:'Principal',back1:'Back 1',back2:'Back 2'};
 const PEND=Object.create(null);              /* PEND[slot] = itens ainda não salvos */
 const SALVANDO=Object.create(null);
+const EDITANDO=Object.create(null);          /* alterações locais de cantores/observação */
+const EDIT_SALVANDO=Object.create(null);
 let MID=null, REC=null;
 
 function fila(k){ if(!Array.isArray(PEND[k])) PEND[k]=[]; return PEND[k]; }
 function porId(k,id){ return fila(k).find(x=>x.id===id)||null; }
 function limpaFila(){
   Object.keys(PEND).forEach(k=>{ (PEND[k]||[]).forEach(liberaPreview); PEND[k]=[]; });
+}
+function limpaEdicoes(){
+  Object.keys(EDITANDO).forEach(k=>{ delete EDITANDO[k]; });
 }
 function liberaPreview(p){
   if(p&&p.previewLocal&&p.previewUrl){ try{ URL.revokeObjectURL(p.previewUrl); }catch(_){} }
@@ -39,10 +44,26 @@ function nomeDe(m,k,id,p){
 function audiosDaVoz(m,k){ return (Array.isArray(m.audios)?m.audios:[]).map((a,i)=>({a,i})).filter(x=>x.a&&x.a.slot===k); }
 function nomeCantoresAudio(a){
   const nomes=[];
-  (Array.isArray(a&&a.cantores)?a.cantores:[]).forEach(c=>{ const u=c&&c.id?usu(c.id):null; const n=(typeof c==='string'?'':c&&c.nome)||(u&&u.nome)||''; if(n&&!nomes.includes(n)) nomes.push(n); });
+  (Array.isArray(a&&a.cantores)?a.cantores:[]).forEach(c=>{ const id=typeof c==='string'?c:c&&c.id, u=id?usu(id):null; const n=(typeof c==='string'?'':c&&c.nome)||(u&&u.nome)||''; if(n&&!nomes.includes(n)) nomes.push(n); });
   if(nomes.length) return nomes.join(', ');
   if(a&&a.cantor_nome) return String(a.cantor_nome);
   const u=a&&a.cantor_id?usu(a.cantor_id):null; return u?u.nome:'';
+}
+function chaveEdicao(m,k,a,index){ return String(m.id)+'|'+k+'|'+String(a.id||('indice-'+index)); }
+function estadoEdicao(m,k,a,index,criar){
+  const key=chaveEdicao(m,k,a,index);
+  if(!EDITANDO[key]&&criar) EDITANDO[key]={key,obs:String(a.obs||a.observacao||''),cantores:idsDo(a).slice()};
+  return EDITANDO[key]||null;
+}
+function chipsEdicaoHTML(m,k,a,index,st){
+  return (st.cantores||[]).map(id=>{ const u=usu(id), nm=nomeDe(m,k,id,{cantores:st.cantores});
+    return '<span class="vz-chip">'+(u&&u.foto?'<img src="'+e(u.foto)+'" alt="">':'<i>'+e(nm.charAt(0))+'</i>')+e(nm.split(' ').slice(0,2).join(' '))+'<button type="button" onclick="vzEditTira('+jsAttr(k)+','+index+','+jsAttr(id)+')" aria-label="Tirar '+e(nm)+'">✕</button></span>'; }).join('');
+}
+function editorAudioHTML(m,k,a,index,st){
+  return '<div class="vz-edit-box" id="vzEditBox_'+e(k)+'_'+index+'"><b class="vz-edit-title">Editar cantores e observação</b>'+
+    '<div class="vz-edit-field vz-edit-cant"><label>Quem vai cantar <small>(pode marcar mais de uma pessoa)</small></label><div class="vz-chips" id="vzEditChips_'+e(k)+'_'+index+'">'+chipsEdicaoHTML(m,k,a,index,st)+'</div><input id="vzEditCan_'+e(k)+'_'+index+'" autocomplete="off" placeholder="'+((st.cantores||[]).length?'+ Adicionar outra pessoa…':'Digite o nome (só quem tem voz no cadastro)')+'" value="" oninput="vzEditBusca('+jsAttr(k)+','+index+')" onfocus="vzFecha('+jsAttr('vzEditSug_'+k+'_'+index)+')" onblur="setTimeout(()=>vzFecha(),180)"><div class="vz-sug" id="vzEditSug_'+e(k)+'_'+index+'"></div></div>'+
+    '<div class="vz-obs"><label for="vzEditObs_'+e(k)+'_'+index+'">Observação deste áudio <small>(opcional)</small></label><textarea id="vzEditObs_'+e(k)+'_'+index+'" rows="2" maxlength="600" oninput="vzEditObs('+jsAttr(k)+','+index+',this.value)" placeholder="Ex.: guia vocal, segunda opção, trecho específico…">'+e(st.obs||'')+'</textarea></div>'+
+    '<div class="vz-edit-actions"><button class="vz-edit-save" id="vzEditSave_'+e(k)+'_'+index+'" onclick="vzSalvarEdicao('+jsAttr(k)+','+index+')">💾 Salvar alterações</button><button class="vz-edit-cancel" onclick="vzCancelarEdicao('+jsAttr(k)+','+index+')">Cancelar</button></div></div>';
 }
 function proximoNumeroAudio(m,k){
   const items=audiosDaVoz(m,k); let max=items.length;
@@ -63,11 +84,12 @@ function chipsHTML(m,k,p){ const ids=Array.isArray(p&&p.cantores)?p.cantores:[];
     return '<span class="vz-chip">'+(u&&u.foto?'<img src="'+e(u.foto)+'" alt="">':'<i>'+e(nm.charAt(0))+'</i>')+e(nm.split(' ').slice(0,2).join(' '))+'<button type="button" onclick="vzTira('+jsAttr(k)+','+jsAttr(p.id)+','+jsAttr(id)+')" aria-label="Tirar '+e(nm)+'">✕</button></span>'; }).join(''); }
 
 function audioSalvoHTML(m,k,a,index,n){
-  const obs=String(a.obs||a.observacao||'').trim(), nomes=nomeCantoresAudio(a);
-  return '<div class="vz-track"><div class="vz-track-head"><div><b>'+(a.url?'🎧 Áudio '+n:'👥 Marcação '+n)+'</b><small>'+e(a.nome||NOME_SLOT[k])+'</small></div><button class="vz-del" onclick="vzRemover('+jsAttr(k)+','+index+')" aria-label="Remover registro '+n+'">🗑️</button></div>'+
-    (a.url?'<audio controls preload="none" src="'+e(a.url)+'"></audio><button class="vz-bpm" onclick="vzBpm('+jsAttr(k)+','+index+')">📈 Detectar BPM, compasso e tom</button>':'<div class="vz-so-nome-txt">👤 Marcação salva sem arquivo de áudio</div>')+
-    (nomes?'<div class="vz-track-info"><b>Quem canta:</b> '+e(nomes)+'</div>':'')+
-    '<div class="vz-track-note"><b>📝 Observação:</b> '+(obs?e(obs):'<span class="vz-note-empty">Sem observação registrada</span>')+'</div></div>';
+  const obs=String(a.obs||a.observacao||'').trim(), nomes=nomeCantoresAudio(a), ed=estadoEdicao(m,k,a,index,false);
+  const cab='<div class="vz-track-head"><div><b>'+(a.url?'🎧 Áudio '+n:'👥 Marcação '+n)+'</b><small>'+e(a.nome||NOME_SLOT[k])+'</small></div>'+
+    (ed?'':'<button class="vz-edit-btn" onclick="vzEditar('+jsAttr(k)+','+index+')" aria-label="Editar cantores e observação">✏️ Editar</button><button class="vz-del" onclick="vzRemover('+jsAttr(k)+','+index+')" aria-label="Remover registro '+n+'">🗑️</button>')+'</div>';
+  const player=a.url?'<audio controls preload="none" src="'+e(a.url)+'"></audio><button class="vz-bpm" onclick="vzBpm('+jsAttr(k)+','+index+')">📈 Detectar BPM, compasso e tom</button>':'<div class="vz-so-nome-txt">👤 Marcação salva sem arquivo de áudio</div>';
+  const detalhes=ed?editorAudioHTML(m,k,a,index,ed):'<div class="vz-track-info"><b>Quem canta:</b> '+e(nomes||'Ninguém marcado')+'</div><div class="vz-track-note"><b>📝 Observação:</b> '+(obs?e(obs):'<span class="vz-note-empty">Sem observação registrada</span>')+'</div>';
+  return '<div class="vz-track">'+cab+player+detalhes+'</div>';
 }
 function pendenteHTML(m,k,p,n){
   const nome=p.fileName||('Áudio '+n);
@@ -128,7 +150,78 @@ window.vzTira=function(k,id,uid){
   const c=$id('vzChips_'+k+'_'+id); if(c) c.innerHTML=chipsHTML(m,k,p);
   const inp=$id('vzCan_'+k+'_'+id); if(inp&&!p.cantores.length) inp.placeholder='Digite o nome (só quem tem voz no cadastro)';
 };
-document.addEventListener('click',ev=>{ if(!ev.target.closest('.vz-cant')) document.querySelectorAll('.vz-sug').forEach(b=>b.innerHTML=''); });
+document.addEventListener('click',ev=>{ if(!ev.target.closest('.vz-cant,.vz-edit-cant')) document.querySelectorAll('.vz-sug').forEach(b=>b.innerHTML=''); });
+
+/* ---------- editar cantores e observação de um áudio já salvo ---------- */
+function audioEditavel(k,index){
+  const m=(DB.musicas||[]).find(x=>x.id===MID), a=m&&Array.isArray(m.audios)?m.audios[index]:null;
+  return m&&a&&a.slot===k?{m,a}:null;
+}
+window.vzEditar=function(k,index){
+  const x=audioEditavel(k,index); if(!x) return;
+  estadoEdicao(x.m,k,x.a,index,true); redesenha();
+};
+window.vzCancelarEdicao=function(k,index){
+  const x=audioEditavel(k,index); if(!x) return;
+  const st=estadoEdicao(x.m,k,x.a,index,false); if(st) delete EDITANDO[st.key];
+  redesenha();
+};
+window.vzEditObs=function(k,index,v){
+  const x=audioEditavel(k,index); if(!x) return;
+  const st=estadoEdicao(x.m,k,x.a,index,true); st.obs=String(v||'').slice(0,600);
+};
+window.vzEditBusca=function(k,index){
+  const x=audioEditavel(k,index); if(!x) return;
+  const st=estadoEdicao(x.m,k,x.a,index,true), inp=$id('vzEditCan_'+k+'_'+index), box=$id('vzEditSug_'+k+'_'+index);
+  if(!inp||!box) return; vzFecha(box.id);
+  if(!inp.value.trim()){ box.innerHTML=''; return; }
+  const ja=st.cantores||[], lista=cantores(inp.value).filter(u=>!ja.includes(u.id));
+  box.innerHTML=lista.length?lista.map(u=>'<button type="button" onmousedown="event.preventDefault()" onclick="vzEditEscolhe('+jsAttr(k)+','+index+','+jsAttr(u.id)+')">'+(u.foto?'<img src="'+e(u.foto)+'" alt="">':'<span class="ini">'+e((u.nome||'?').charAt(0))+'</span>')+'<span><b>'+e(u.nome)+'</b><small>'+e((u.vocal||[]).join(', '))+'</small></span></button>').join(''):'<div class="vz-nada">Ninguém com voz cadastrada com esse nome.</div>';
+};
+window.vzEditEscolhe=function(k,index,uid){
+  const x=audioEditavel(k,index); if(!x) return;
+  const u=(DB.usuarios||[]).find(y=>y.id===uid); if(!u) return;
+  const st=estadoEdicao(x.m,k,x.a,index,true); if(!st.cantores.includes(uid)) st.cantores.push(uid);
+  const inp=$id('vzEditCan_'+k+'_'+index); if(inp){ inp.value=''; inp.placeholder='+ Adicionar outra pessoa…'; }
+  vzFecha(); const c=$id('vzEditChips_'+k+'_'+index); if(c) c.innerHTML=chipsEdicaoHTML(x.m,k,x.a,index,st);
+};
+window.vzEditTira=function(k,index,uid){
+  const x=audioEditavel(k,index); if(!x) return;
+  const st=estadoEdicao(x.m,k,x.a,index,true); st.cantores=st.cantores.filter(id=>id!==uid);
+  const c=$id('vzEditChips_'+k+'_'+index); if(c) c.innerHTML=chipsEdicaoHTML(x.m,k,x.a,index,st);
+  const inp=$id('vzEditCan_'+k+'_'+index); if(inp&&!st.cantores.length) inp.placeholder='Digite o nome (só quem tem voz no cadastro)';
+};
+function nomeAudioEditado(a,k,index,nomes){
+  const antigo=String(a.nome||'').trim(), match=antigo.match(/^(.+?\s*·\s*áudio\s*\d+)/i);
+  const base=match?match[1]:(antigo.split(/\s+—\s+/)[0]||NOME_SLOT[k]+' · áudio '+(index+1));
+  return base+(nomes?' — '+nomes:'');
+}
+window.vzSalvarEdicao=async function(k,index){
+  const x=audioEditavel(k,index); if(!x) return;
+  const {m,a}=x, st=estadoEdicao(m,k,a,index,true), key=st.key;
+  if(EDIT_SALVANDO[key]) return;
+  const inp=$id('vzEditCan_'+k+'_'+index); if(inp&&inp.value.trim()) return toast('Toque no nome na lista para adicionar o cantor.');
+  const ta=$id('vzEditObs_'+k+'_'+index); st.obs=String(ta?ta.value:st.obs||'').slice(0,600).trim();
+  const pessoas=[...new Set(st.cantores||[])].map(id=>({id,nome:nomeDe(m,k,id,{cantores:st.cantores})}));
+  const nomes=pessoas.map(p=>p.nome).filter(Boolean).join(', '), idsAntes=idsDo(a), antes=m.audios.slice();
+  const atualizado=Object.assign({},a,{id:a.id||novoIdAudio(),nome:nomeAudioEditado(a,k,index,nomes),cantores:pessoas,cantor_id:pessoas.length?pessoas[0].id:'',cantor_nome:nomes,obs:st.obs,observacao:st.obs});
+  m.audios[index]=atualizado; EDIT_SALVANDO[key]=true;
+  const box=document.querySelector('#vzEditBox_'+k+'_'+index), btn=$id('vzEditSave_'+k+'_'+index);
+  if(box) box.querySelectorAll('button,input,textarea').forEach(el=>{el.disabled=true;});
+  if(btn) btn.textContent='Salvando…';
+  try{
+    await gravaLista(m); delete EDITANDO[key];
+    const eu=(typeof usuarioAtual==='function'&&usuarioAtual())||{}, emailEu=String(eu.email||'').toLowerCase();
+    const novos=pessoas.filter(p=>!idsAntes.includes(p.id)).map(p=>usu(p.id)).filter(u=>u&&u.email&&String(u.email).toLowerCase()!==emailEu);
+    novos.forEach(u=>{try{notificar(u.email,'🎤','Você foi marcado(a) em um áudio','"'+m.titulo+'" — '+atualizado.nome+'. Toque para ouvir e ensaiar.'+(st.obs?' Observação: '+st.obs:''),{link:'musaudio:'+m.id});}catch(_){}});
+    toast('Cantores e observação atualizados.'+(novos.length?' '+novos.length+' novo(s) cantor(es) avisado(s). 🔔':''));
+    redesenha();
+  }catch(err){
+    m.audios=antes; toast('Não foi possível atualizar: '+(err.message||err));
+    if(box) box.querySelectorAll('button,input,textarea').forEach(el=>{el.disabled=false;});
+    if(btn) btn.textContent='💾 Salvar alterações';
+  }finally{ EDIT_SALVANDO[key]=false; }
+};
 
 /* ---------- entrada de áudios: arquivos múltiplos / gravação / link ---------- */
 function poeNaFila(k,p){ fila(k).push(p); redesenha(); }
@@ -288,7 +381,7 @@ if(typeof renderMusica==='function'){
     let h=_rm.apply(this,arguments);
     try{ if(typeof h==='string'&&abaAtual==='audio'&&ehAdmin()){
       const m=(DB.musicas||[]).find(x=>x.id===musicaAberta);
-      if(m){ if(MID!==m.id) limpaFila();
+      if(m){ if(MID!==m.id){ limpaFila(); limpaEdicoes(); }
         const k=h.indexOf('<div class="card au-card">'), bloco=cartao(m);
         h=k>=0?h.slice(0,k)+bloco+h.slice(k).replace('🎧 Áudios da música','📂 Outros áudios'):h.slice(0,h.lastIndexOf('</div>'))+bloco+h.slice(h.lastIndexOf('</div>'));
       }
@@ -301,6 +394,17 @@ const st=document.createElement('style'); st.textContent=`
 .vz-slot{border:1px solid #e3ece7;border-radius:14px;padding:12px;margin-bottom:12px;background:#fbfdfc}
 .vz-slot-empty{padding:8px 2px;color:#8a9;font-size:12.5px}
 .vz-track{margin:8px 0;padding:10px;border:1px solid #dfe8e3;border-radius:12px;background:#fff}
+.vz-edit-btn{min-height:40px;padding:0 10px;border:1px solid #bcd9c8;border-radius:10px;background:#f4faf6;color:var(--verde-escuro);font-size:12px;font-weight:800;white-space:nowrap;flex:none}
+.vz-edit-box{margin-top:9px;padding:10px;border:1px solid #c8ded2;border-radius:11px;background:#f7fbf8}
+.vz-edit-title{display:block;color:var(--verde-escuro);font-size:13px;margin-bottom:5px}
+.vz-edit-field{position:relative;margin-top:8px}
+.vz-edit-field label{display:block;margin-bottom:4px;color:#5d7c6e;font-size:12px;font-weight:800}
+.vz-edit-field label small{font-weight:600;color:#8aa196}
+.vz-edit-field input{width:100%;height:42px;box-sizing:border-box;border:1px solid #cfdad4;border-radius:10px;padding:0 12px;background:#fff;font-size:14px}
+.vz-edit-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px}
+.vz-edit-save,.vz-edit-cancel{min-height:42px;border-radius:10px;padding:0 12px;font-weight:800;font-size:13px}
+.vz-edit-save{flex:1;border:0;background:var(--dourado);color:#3a2f00}
+.vz-edit-cancel{border:1px solid #cfdad4;background:#fff;color:#52675d}
 .vz-track-head,.vz-pending-head{display:flex;align-items:center;gap:8px;margin-bottom:6px}
 .vz-track-head>div,.vz-pending-head>div{flex:1;min-width:0}
 .vz-track-head b,.vz-pending-head b{display:block;color:var(--verde-escuro);font-size:13.5px}
