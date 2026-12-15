@@ -1,0 +1,35 @@
+ATUALIZAÇÃO v174 — CORREÇÃO DOS NOMES NA ESCALA
+
+O QUE MUDA
+- Corrige, nos dados de escala embutidos no app, “Alexsandra” para “Alexssandra” (14 ocorrências) e “Cleiton” para “Cleyton” (18 ocorrências).
+- Atualiza o identificador do app e o cache do service worker para v174, para que a instalação descarte o cache antigo.
+- Preserva as funcionalidades incluídas na atualização v173: edição de cantores/observação em áudios já salvos, fila para salvar vários áudios e demais mudanças descritas na v173.
+- No Supabase conectado, a linha `public.escala`, id 1, já foi corrigida: 13 ocorrências de “Alexsandra” e 18 de “Cleiton” foram substituídas pelos nomes corretos. Não rode SQL adicional para essa correção.
+
+NOTIFICAÇÕES E PUSH (VERIFICAÇÃO)
+- Existem 13 registros internos de notificação de áudio para cada perfil. Todos estão marcados como lidos no app, mas os 13 registros de cada pessoa têm data posterior a 10/11/2026; por serem datas futuras, não são evidência de que os avisos já chegaram.
+- Alexssandra tem uma assinatura registrada e preferência `audios` ativada; o campo de atualização da assinatura também está datado no futuro (15/12/2026), então a atividade atual do dispositivo não pode ser confirmada apenas por esse registro.
+- Cleyton não tem assinatura Web Push registrada. Ele precisa ativar/inscrever o dispositivo no app para receber Push.
+- Não foi enviado Push de teste. O estado “lida” nas notificações internas não comprova entrega do Web Push; não há recibo individual de entrega confirmado.
+
+ARQUIVOS INCLUÍDOS
+- vozes.js
+- culto.js
+- extras.js
+- index.html
+- sw.js
+- este LEIA-ME
+
+INSTALAÇÃO E PUBLICAÇÃO PELO TERMUX
+Baixe este ZIP para a pasta Downloads e rode:
+
+termux-setup-storage
+cd ~/mmibnmapp
+unzip -o ~/storage/downloads/mmibnmapp_atualizacao_v174.zip
+git status --short
+git add vozes.js culto.js extras.js index.html sw.js LEIA_ME_ATUALIZACAO_v174.txt
+git commit -m "v174: corrigir nomes da escala"
+git push
+
+Se “unzip” não existir: pkg install unzip -y
+Depois que o push terminar e o site publicar, feche e abra o app para carregar o cache v174.
