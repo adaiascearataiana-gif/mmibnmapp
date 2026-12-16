@@ -1,0 +1,12 @@
+ATUALIZAÇÃO v175 — O APP NÃO PERDE MAIS A EDIÇÃO NO SEGUNDO PLANO
+
+O QUE MUDA
+- Novo arquivo rascunho.js: enquanto você edita a cifra (cifra, letra, título, artista, link) ou o texto de um hino, o app guarda o rascunho no celular a cada toque e no instante em que sai da tela.
+- Se o Android encerrar o app em segundo plano, ao abrir de novo o editor volta aberto, com o rascunho recuperado e o aviso "Rascunho não salvo recuperado". O rascunho só é apagado ao Salvar/Publicar ou ao tocar em Cancelar no editor de hino. Fechar tocando fora ou voltando NÃO apaga.
+- O app não se recarrega mais sozinho (atualização de versão) enquanto houver: editor aberto, janela aberta, campo em foco, áudio/vídeo tocando ou digitação recente. A atualização espera.
+- A tela/posição em que você estava agora também é guardada no armazenamento permanente (antes ficava só na sessão, que o Android apaga ao encerrar o app).
+
+OBSERVAÇÃO HONESTA
+Um app instalado não consegue impedir o Android de encerrar o processo para liberar memória. O que a v175 garante é que, se isso acontecer, nada que você digitou se perde e o app volta onde você estava.
+
+ARQUIVOS: rascunho.js (novo), index.html, sw.js, este LEIA-ME.

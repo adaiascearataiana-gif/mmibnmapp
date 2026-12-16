@@ -447,7 +447,7 @@ let DB = loadDB();
 /* ---------- Sessao ---------- */
 function getSessao(){ try{ return JSON.parse(localStorage.getItem(SES_KEY)); }catch(e){ return null; } }
 function setSessao(email){ localStorage.setItem(SES_KEY, JSON.stringify({email})); }
-function logout(){ localStorage.removeItem(SES_KEY); try{sessionStorage.removeItem('ibnm_sess');}catch(e){} location.reload(); }
+function logout(){ localStorage.removeItem(SES_KEY); try{localStorage.removeItem('ibnm_sess_l');}catch(e){} try{sessionStorage.removeItem('ibnm_sess');}catch(e){} location.reload(); }
 function usuarioAtual(){ const s=getSessao(); return s? DB.usuarios.find(u=>u.email===s.email) : null; }
 function ehAdmin(){ const u=usuarioAtual(); return u && u.admin; }
 
@@ -737,8 +737,10 @@ function go(page,arg){ toggleMenu(false); navSave();
 }
 /* ---- sessão: volta intacta ao reabrir/recarregar o app ---- */
 function _salvaSess(){ try{
-  sessionStorage.setItem('ibnm_sess', JSON.stringify({
-    stack:(window.__navStack?window.__navStack():[]), pag:_pagAtual, sc:_scrollMem, y:window.scrollY, t:Date.now()}));
+  var _j=JSON.stringify({
+    stack:(window.__navStack?window.__navStack():[]), pag:_pagAtual, sc:_scrollMem, y:window.scrollY, t:Date.now()});
+  try{ sessionStorage.setItem('ibnm_sess', _j); }catch(e){}
+  try{ localStorage.setItem('ibnm_sess_l', _j); }catch(e){}   /* v175: sobrevive ao Android matar o app */
 }catch(e){} }
 window.__scrollMem=_scrollMem;
 window.__setPag=function(p){ _pagAtual=p; };
@@ -1965,7 +1967,7 @@ let sb=null,_sessaoEmail=null,_sessaoId=null,_editando=false,_viewAtual=null,_bo
 
 function getSessao(){ return _sessaoEmail? {email:_sessaoEmail} : null; }
 function setSessao(){}
-async function logout(){ try{ await sb.auth.signOut(); }catch(e){} try{sessionStorage.removeItem('ibnm_sess');}catch(e){} location.reload(); }
+async function logout(){ try{ await sb.auth.signOut(); }catch(e){} try{sessionStorage.removeItem('ibnm_sess');}catch(e){} try{localStorage.removeItem('ibnm_sess_l');}catch(e){} location.reload(); }
 
 /* ---------- AUTENTICACAO (Supabase Auth) ---------- */
 async function fazerLogin(){
@@ -2448,7 +2450,7 @@ async function salvarDriveCfg(){
   _gisTok=null; _gisExp=0; toast('Client ID salvo!'); go('admin');
 }
 /* ---------- PWA + NOTIFICACOES ---------- */
-window.APP_V='v174';
+window.APP_V='v175';
 /* Confere a versão direto na rede (sem depender do ciclo do service worker):
    se o sw.js estiver à frente do que está rodando, limpa os caches do app
    e recarrega — a página vem nova da rede e os scripts também. */
@@ -2461,6 +2463,8 @@ function confereVersaoApp(){
     var atual=parseInt(String(APP_V).replace(/\D/g,''),10)||0;
     var nova=parseInt(m[1],10)||0;
     if(nova<=atual) return;
+    /* v175: nunca recarrega no meio de uma edição / modal / áudio — fica para depois */
+    if(window.__podeRecarregar && !window.__podeRecarregar()) return;
     /* evita loop se o CDN demorar a entregar o index novo */
     var ult=parseInt(localStorage.getItem('ibnm_ver_rl')||'0',10)||0;
     if(Date.now()-ult<120000) return;
@@ -2496,7 +2500,9 @@ function registrarSW(){
     if(window._swRel) return;
     window._swRel=1;
     try{ localStorage.setItem('ibnm_sw_novo','1'); }catch(e){}
-    location.reload();
+    /* v175: se há edição em andamento, espera acabar (ou o app ser fechado) */
+    var _tenta=function(){ if(window.__podeRecarregar && !window.__podeRecarregar()){ setTimeout(_tenta,20000); return; } location.reload(); };
+    _tenta();
   });
   /* confirma ao usuário que a versão nova entrou em vigor */
   try{
@@ -3061,7 +3067,8 @@ if(typeof ligarRealtime==='function'){
   /* restaura a última tela+scroll (app morto pelo Android / tela branca) */
   window.__sessRestaura=function(){
     try{
-      var s=JSON.parse(sessionStorage.getItem('ibnm_sess')||'null');
+      var s=null; try{ s=JSON.parse(sessionStorage.getItem('ibnm_sess')||'null'); }catch(e){}
+      if(!s){ try{ var _l=JSON.parse(localStorage.getItem('ibnm_sess_l')||'null'); if(_l && Date.now()-(_l.t||0)<24*3600*1000) s=_l; }catch(e){} }
       if(!s||!s.stack||!s.stack.length) return;
       if(typeof usuarioAtual==='function' && !usuarioAtual()) return;
       var top=s.stack[s.stack.length-1]; if(!top) return;
@@ -3172,5 +3179,6 @@ if(typeof ligarRealtime==='function'){
 <script src="papeis.js"></script>
 <script src="extras.js"></script>
 <script src="partitura-pdf.js"></script>
+<script src="rascunho.js"></script>
 </body>
 </html>
