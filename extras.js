@@ -1672,7 +1672,6 @@ function arrumaHino(){
   const bp=[...tools.querySelectorAll('button')].find(b=>/PARTITURA|Subir partitura/i.test(b.textContent));
   if(bp){ mxPoe(bp,gm,/Subir/i.test(bp.textContent)?'up':'pt',2); }
   mxPoe(tools.querySelector('a.cc-yt-chip'),gm,'yt',3);
-  mxPoe(tools.querySelector('.cc-live'),gm,'lv',4);
   mxOrdena(gm); mxCols(gm);
   /* FERRAMENTAS */
   const ch=gv.querySelector('.chip'); if(ch) mxAdd(ch,'mx-tom');
@@ -2819,7 +2818,7 @@ if(typeof window.uploadParaDrive==='function'){ const _u50=window.uploadParaDriv
     if(Date.now()-_rp<5000) return; _rp=Date.now();
     try{ if(typeof cloudPerfis==='function') await cloudPerfis(); }catch(_){}
     let achou=false; try{ achou=!!(DB.usuarios||[]).find(x=>x.id===sid()||x.email===sem()); }catch(_){}
-    if(achou){ try{ montaMenu(); if(typeof _viewAtual==='function'&&!document.querySelector('.modal-bg.show')) _viewAtual(); }catch(_){} return; }
+    if(achou){ try{ montaMenu(); if(typeof _viewAtual==='function'&&!document.querySelector('.modal-bg.show')&&!(window.__telaFixa&&window.__telaFixa())) _viewAtual(); }catch(_){} return; }
     confereSessao();
   }
   window.__recarregaPerfis=recarregaPerfis;
@@ -3555,7 +3554,7 @@ if(typeof window.ehSlExtra!=='function') window.ehSlExtra=function(c){ c=String(
 
 /* ======================= 22) PADRÃO DOS HINOS (Cantor, Harpa e HCC) ======================= */
 /* Regra para todo hino:
-   ADM ...... Cifra · Letra · Partitura · Tonalidade · Rolagem · Enviar p/ SETLIST · Ao vivo · Editar cifras · Editar hino (texto)
+   ADM ...... Cifra · Letra · Partitura · Tonalidade · Rolagem · Enviar p/ SETLIST · Editar cifras · Editar hino (texto)
    Usuário .. Cifra · Letra · Partitura (só se houver) · Rolagem
    O "Cifra" grande sempre mostra os acordes (o "Cifras" pequeno some). Sem partitura → ADM pode subir. */
 const livroDe = harpa => harpa==='hcc'? 'hcc' : harpa? 'hr' : 'cc';

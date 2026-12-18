@@ -1,0 +1,15 @@
+ATUALIZAÇÃO v176 — CIFRA FIXA E FIM DO "CULTO AO VIVO"
+
+CIFRA FIXA (sem zoom/tremor sozinho)
+- Causa: a tela da música era redesenhada sozinha a cada atualização em tempo real / sincronização / volta do segundo plano. Isso devolvia a fonte ao tamanho padrão e fazia a rolagem pular (a sensação de "aumenta, diminui, sobe e desce").
+- Agora uma música ou hino aberto NUNCA é redesenhado sozinho. Ao reabrir, mostra a versão mais recente.
+- O zoom por pinça (dois dedos), Ctrl+rolagem e os botões A− / A+ continuam livres, do jeito que o usuário quiser. O zoom salvo antigo foi zerado uma vez.
+- O relógio do topo usa algarismos de largura fixa, para a barra não vibrar a cada segundo.
+
+CULTO AO VIVO REMOVIDO
+- Saíram: faixa vermelha "AO VIVO", cartão "Culto ao vivo" nas músicas e no Painel do ADM, botão "Ao vivo" nos hinos do Cantor e da Harpa, tipo de notificação "Culto ao vivo" nas configurações, e a leitura/gravação da tabela ao_vivo.
+- A tabela ao_vivo no Supabase continua existindo, parada e sem uso (não precisa rodar SQL).
+
+INCLUI TAMBÉM a v175 (rascunho automático; ver LEIA_ME_ATUALIZACAO_v175.txt).
+
+ARQUIVOS: index.html, sw.js, rascunho.js, melhorias.js, sync.js, extras.js, push.js, avisos.js, papeis.js, cantor.js, harpa.js, LEIA-MEs.

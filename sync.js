@@ -163,8 +163,8 @@ function atualizaTela(){
   _tela=setTimeout(()=>{
     try{ if($('#appShell').classList.contains('hidden')) return; }catch(_){ return; }
     try{ montaMenu(); atualizaBadge(); }catch(_){}
-    try{ if(!_editando && typeof _viewAtual==='function' && !document.querySelector('.modal-bg.show,.cc-sheet-bg,.proj')){ const y=scrollY; _viewAtual(); scrollTo(0,y); } }catch(_){}
-    try{ atualizaBannerVivo(); aplicarAoVivo(false); }catch(_){}
+    try{ if(!_editando && typeof _viewAtual==='function' && !document.querySelector('.modal-bg.show,.cc-sheet-bg,.proj') && !(window.__telaFixa&&window.__telaFixa())){ const y=scrollY; _viewAtual(); scrollTo(0,y); } }catch(_){}
+    
   },300);
 }
 function mapPerfil(p){ return {id:p.id,email:(p.email||'').toLowerCase(),nome:cap(p.nome||''),nasc:p.nasc||'',tel:p.tel||'',wpp:!!p.wpp,wpp_num:p.wpp_num||'',vocal:p.vocal||[],instr:p.instr||[],foto:p.foto||'',admin:!!p.admin,origem:p.origem||'local',senhaHash:''}; }
@@ -183,7 +183,6 @@ const H={
   favoritos(){ try{ cloudFav().then(atualizaTela); }catch(_){} return 'async'; },
   config(ev,n){ if(n && n.chave!=null) APP_CFG[n.chave]=n.valor; },
   presencas(ev,n){ if(n && n.semana===semanaISO()){ DB.presencas=DB.presencas||{}; DB.presencas[(n.email||'').toLowerCase()]=n; } },
-  ao_vivo(ev,n){ if(n) AO_VIVO=n; },
   musicas_cantadas(){ cloudCantadasEco(true).then(atualizaTela); return 'async'; }
 };
 let CANAL=null;
@@ -213,7 +212,7 @@ let _oculto=0;
 document.addEventListener('visibilitychange',async()=>{
   if(document.visibilityState==='hidden'){ _oculto=Date.now(); return; }
   if(!_oculto || Date.now()-_oculto<90*1000) return; _oculto=0;
-  try{ await Promise.all([cloudMusicasEco(),cloudEscalaEco(),cloudNotifEco(false),cloudPerfis(),cloudPlaylist(),cloudConfig(),cloudPresencas(),cloudAoVivo()]); atualizaTela(); }catch(_){}
+  try{ await Promise.all([cloudMusicasEco(),cloudEscalaEco(),cloudNotifEco(false),cloudPerfis(),cloudPlaylist(),cloudConfig(),cloudPresencas()]); atualizaTela(); }catch(_){}
 });
 
 /* ============================================================

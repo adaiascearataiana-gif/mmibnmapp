@@ -63,7 +63,6 @@ function deduplicarAvisos(lista){
 /* ================= LINKS ================= */
 function linkPadrao(titulo,corpo){
   const t=sem(titulo+' '+corpo);
-  if(/ao vivo|transmiss/.test(t)) return 'aovivo';
   if(/aniver/.test(t)) return 'go:inicio';
   if(/escala|presenc/.test(t)) return 'go:escala';
   if(/playlist|setlist|ordem do culto/i.test(t)) return 'go:playlist';
@@ -84,11 +83,10 @@ window.abrirLinkNotif=function(link){
     if(tipo==='mus' && (DB.musicas||[]).find(m=>m.id===v)){ abrirMusica(v,'cifra'); return true; }
     if(tipo==='musaudio' && (DB.musicas||[]).find(m=>m.id===v)){ abrirMusica(v,'audio'); return true; }
     if(tipo==='cc' && window.cantorAbrir){ cantorAbrir(+v); return true; }
-    if(tipo==='aovivo'){ if(typeof AO_VIVO!=='undefined' && AO_VIVO && AO_VIVO.ativo && window.abrirItem){ abrirItem(AO_VIVO.musica_id); return true; } go('inicio'); return true; }
   }catch(_){}
   return false;
 };
-const NOME_LINK={'go:escala':'Ver a escala','go:playlist':'Ver a playlist','go:playlist:prox':'Ver a playlist da próxima semana','go:musicas':'Ver músicas','go:cantor':'Abrir o Cantor','go:cantadas':'Ver músicas cantadas','go:inicio':'Ir ao início','aovivo':'Acompanhar ao vivo'};
+const NOME_LINK={'go:escala':'Ver a escala','go:playlist':'Ver a playlist','go:playlist:prox':'Ver a playlist da próxima semana','go:musicas':'Ver músicas','go:cantor':'Abrir o Cantor','go:cantadas':'Ver músicas cantadas','go:inicio':'Ir ao início',};
 const nomeLink = l => NOME_LINK[l] || (String(l).indexOf('musaudio:')===0?'Ouvir o áudio':String(l).indexOf('mus:')===0?'Abrir a música':String(l).indexOf('cc:')===0?'Abrir o hino':'Abrir');
 
 /* ================= GRAVAR NOTIFICAÇÕES (com link e popup) ================= */

@@ -32,7 +32,7 @@ window.ehPrincipal=function(){ const u=eu(); return !!(u && u.admin && principai
 const SECOES=[
   ['playlist','📅 SETLIST (montar e enviar músicas)'],
   ['musicas','🎵 Músicas (criar, editar cifra, letra e áudios)'],
-  ['hinos','📖 Cantor Cristão e Harpa (editar cifras, ao vivo)'],
+  ['hinos','📖 Cantor Cristão e Harpa (editar cifras)'],
   ['importar','📥 Importar músicas e 🎸 Buscar cifras'],
   ['escala','📋 Escala (importar e avisar)'],
   ['avisos','📣 Central de avisos'],

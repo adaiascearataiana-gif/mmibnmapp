@@ -363,9 +363,8 @@ table.escala tr.vigente td{font-weight:700}
 .sidemenu.show{box-shadow:6px 0 24px rgba(0,0,0,.3)}
 /* versão: só na tela de login (no app ela já aparece no rodapé do menu) */
 #appShell:not(.hidden) ~ .ver-foot{display:none}
-/* faixa AO VIVO empurra a barra verde em vez de cobri-la */
-body.ao-vivo .topbar{top:var(--ibnm-vivo,34px)}
-body.ao-vivo #appShell{padding-top:var(--ibnm-vivo,34px)}
+/* relógio do topo: algarismos de largura fixa (a barra não "treme" a cada segundo) */
+.topbar .ola-info,.topbar .ola-info2{font-variant-numeric:tabular-nums;white-space:nowrap}
 /* filtro A–Z: o botão "Tudo" cabe inteiro */
 .alpha-bar button{min-width:32px;width:auto;padding:0 6px}
 /* nomes longos de música não estouram a linha */
@@ -2262,7 +2261,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
 </script>
 <script id="v2feats">
 /* ============================================================
-   RECURSOS v2 - Confirmacao de presenca, Culto ao vivo, PWA,
+   RECURSOS v2 - Confirmacao de presenca, PWA,
    Notificacoes e Upload direto ao Google Drive.
    Este bloco roda APOS a camada de nuvem (as redefinicoes vencem).
 ============================================================ */
@@ -2328,63 +2327,17 @@ function cardConfirmacoesAdm(){
   const conf=escalados.filter(u=>{const p=(DB.presencas||{})[u.email];return p&&p.status==='confirmado';}).length;
   return `<div class="card"><h3>\u2705 Confirmações desta semana (${conf}/${escalados.length})</h3>${rows}</div>`;
 }
-/* ---------- MODO CULTO AO VIVO ---------- */
-async function cloudAoVivo(){
-  try{ const {data}=await sb.from('ao_vivo').select('*').eq('id',1).maybeSingle(); AO_VIVO=data||{ativo:false}; }
-  catch(e){ AO_VIVO={ativo:false}; }
-}
-async function iniciarAoVivo(musicaId,aba){
-  if(!ehAdmin()) return; const u=usuarioAtual();
-  const row={id:1,ativo:true,musica_id:musicaId,aba:aba||'cifra',por_nome:u?u.nome:'',updated_at:new Date().toISOString()};
-  try{ await sb.from('ao_vivo').upsert(row); }catch(e){ return toast('Erro: '+(e.message||e)); }
-  AO_VIVO=row;
-  notificarTodos('\uD83D\uDD34','CULTO AO VIVO','A transmissão ao vivo começou! O app vai acompanhar em tempo real.');
-  toast('Transmissão AO VIVO iniciada!'); atualizaBannerVivo();
-  if(musicaAberta===musicaId) abrirMusica(musicaId,aba||'cifra');
-}
-async function trocarAoVivo(musicaId,aba){
-  if(!ehAdmin()||!AO_VIVO.ativo) return;
-  const row=Object.assign({},AO_VIVO,{musica_id:musicaId||AO_VIVO.musica_id,aba:aba||AO_VIVO.aba,updated_at:new Date().toISOString()});
-  try{ await sb.from('ao_vivo').upsert(row); }catch(e){ return toast('Erro: '+(e.message||e)); }
-  AO_VIVO=row; toast('Ao vivo movido para cá.'); atualizaBannerVivo();
-  try{ if(window.projetarSeAberto) window.projetarSeAberto(row.musica_id); }catch(e){}
-  if(musicaAberta===musicaId) abrirMusica(musicaId,aba||AO_VIVO.aba);
-}
-async function encerrarAoVivo(){
-  if(!ehAdmin()) return;
-  try{ await sb.from('ao_vivo').upsert({id:1,ativo:false,updated_at:new Date().toISOString()}); }catch(e){}
-  AO_VIVO={ativo:false}; _liveLast=''; toast('Transmissão encerrada.'); atualizaBannerVivo(); go('inicio');
-}
-function aplicarAoVivo(force){
-  atualizaBannerVivo();
-  try{ if(AO_VIVO&&AO_VIVO.ativo&&AO_VIVO.musica_id&&window.projetarSeAberto) window.projetarSeAberto(AO_VIVO.musica_id); }catch(e){}
-  if(!AO_VIVO||!AO_VIVO.ativo||!AO_VIVO.musica_id) return;
-  if(ehAdmin()) return;
-  const key=AO_VIVO.musica_id+'|'+(AO_VIVO.aba||'cifra');
-  if(!force && key===_liveLast) return;
-  _liveLast=key;
-  if(DB.musicas.find(m=>m.id===AO_VIVO.musica_id)) abrirMusica(AO_VIVO.musica_id,AO_VIVO.aba||'cifra');
-}
-function atualizaBannerVivo(){
-  let b=document.getElementById('vivoBanner');
-  if(AO_VIVO&&AO_VIVO.ativo){
-    if(!b){ b=document.createElement('div'); b.id='vivoBanner'; document.body.appendChild(b);
-      b.style.cssText='position:fixed;left:0;right:0;top:0;z-index:9999;background:#c0392b;color:#fff;font-weight:700;font-size:13px;text-align:center;padding:7px 10px;box-shadow:0 2px 8px rgba(0,0,0,.3);cursor:pointer'; }
-    const m=DB.musicas.find(x=>x.id===AO_VIVO.musica_id);
-    b.innerHTML='\uD83D\uDD34 AO VIVO'+(m?' \u2014 '+esc(m.titulo):'')+(ehAdmin()?' <span style="font-weight:400">(toque p/ encerrar)</span>':' <span style="font-weight:400">(acompanhando)</span>');
-    b.onclick=function(){ if(ehAdmin()){ if(confirm('Encerrar a transmissão ao vivo?')) encerrarAoVivo(); } else if(AO_VIVO.musica_id){ abrirMusica(AO_VIVO.musica_id,AO_VIVO.aba||'cifra'); } };
-    document.body.style.paddingTop='34px';
-  } else { if(b) b.remove(); document.body.style.paddingTop=''; }
-}
-function cardAoVivoAdm(){
-  const on=AO_VIVO&&AO_VIVO.ativo; const m=on&&DB.musicas.find(x=>x.id===AO_VIVO.musica_id);
-  return `<div class="card" style="border-left:4px solid #c0392b"><h3>\uD83D\uDD34 Culto ao vivo</h3>
-    <p style="font-size:13px;color:#556;margin-bottom:8px">${on?('Transmitindo: <b>'+(m?esc(m.titulo):'(música)')+'</b>. Todos acompanham em tempo real.'):'Nenhuma transmissão ativa. Abra uma música ou um hino e toque em \u201cAo vivo\u201d.'}</p>
-    <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <button class="mini-btn" onclick="go('musicas')">\uD83C\uDFB5 Escolher música</button>
-      ${on?'<button class="mini-btn sec" onclick="encerrarAoVivo()">\u23F9 Encerrar transmissão</button>':''}
-    </div></div>`;
-}
+/* ---------- CULTO AO VIVO: REMOVIDO (v176) ----------
+   Recurso retirado do app. Ficam só estes "vazios" para que nenhum código
+   antigo quebre; nada é lido nem gravado na nuvem. */
+AO_VIVO={ativo:false};
+async function cloudAoVivo(){ AO_VIVO={ativo:false}; }
+async function iniciarAoVivo(){}
+async function trocarAoVivo(){}
+async function encerrarAoVivo(){}
+function aplicarAoVivo(){}
+function atualizaBannerVivo(){ try{ var b=document.getElementById('vivoBanner'); if(b) b.remove(); document.body.classList.remove('ao-vivo'); document.body.style.paddingTop=''; }catch(e){} }
+function cardAoVivoAdm(){ return ''; }
 /* ---------- UPLOAD DIRETO AO GOOGLE DRIVE (GIS) ---------- */
 function carregarGIS(){
   if(window.google&&window.google.accounts&&window.google.accounts.oauth2) return Promise.resolve();
@@ -2450,7 +2403,7 @@ async function salvarDriveCfg(){
   _gisTok=null; _gisExp=0; toast('Client ID salvo!'); go('admin');
 }
 /* ---------- PWA + NOTIFICACOES ---------- */
-window.APP_V='v175';
+window.APP_V='v176';
 /* Confere a versão direto na rede (sem depender do ciclo do service worker):
    se o sw.js estiver à frente do que está rodando, limpa os caches do app
    e recarrega — a página vem nova da rede e os scripts também. */
@@ -2533,18 +2486,18 @@ function notifSistema(titulo,corpo){
 
 /* ---------- WRAPPERS v2 ---------- */
 const _cctPrev=cloudCarregarTudo;
-cloudCarregarTudo=async function(){ try{ await Promise.all([_cctPrev(),cloudConfig(),cloudPresencas(),cloudAoVivo(),
+cloudCarregarTudo=async function(){ try{ await Promise.all([_cctPrev(),cloudConfig(),cloudPresencas(),
     (typeof window.materiaisSync==='function')?window.materiaisSync():null,
     (typeof window.harpaLinksSync==='function')?window.harpaLinksSync():null,
     (typeof carregaPapeis==='function')?carregaPapeis():null]); }catch(e){} };
 
 const _lrPrev=ligarRealtime;
 ligarRealtime=function(){ _lrPrev();
-  try{ const ch=sb.channel('ibnm-rt2'); ['config','presencas','ao_vivo'].forEach(t=>ch.on('postgres_changes',{event:'*',schema:'public',table:t},()=>agendarReload())); ch.subscribe(); }catch(e){}
+  try{ const ch=sb.channel('ibnm-rt2'); ['config','presencas'].forEach(t=>ch.on('postgres_changes',{event:'*',schema:'public',table:t},()=>agendarReload())); ch.subscribe(); }catch(e){}
 };
 
 const _arPrev=agendarReload;
-agendarReload=function(){ _arPrev(); clearTimeout(window._rt2t); window._rt2t=setTimeout(()=>{ try{ atualizaBannerVivo(); aplicarAoVivo(false); }catch(e){} },520); };
+agendarReload=function(){ _arPrev(); };
 /* ---------- SINCRONISMO GARANTIDO ----------
    Realtime entrega na hora; aqui ficam as redes de segurança: ao voltar
    pro app (Android pode ter suspensido o canal) e a cada60s os dados
@@ -2562,7 +2515,7 @@ window.addEventListener('focus',sincronismoAgora);
 setInterval(function(){ if(!document.hidden) sincronismoAgora(); },300000);
 
 const _iniPrev=iniciarApp;
-iniciarApp=function(){ _iniPrev(); try{ registrarSW(); atualizaBannerVivo(); aplicarAoVivo(true); }catch(e){} };
+iniciarApp=function(){ _iniPrev(); try{ registrarSW(); atualizaBannerVivo(); }catch(e){} };
 
 const _badgePrev=atualizaBadge;
 atualizaBadge=function(){ _badgePrev();
@@ -2581,7 +2534,7 @@ ROTAS.escala=function(){ let html=_escPrev(); const u=usuarioAtual();
 
 const _admPrev=ROTAS.admin;
 ROTAS.admin=function(){ let html=_admPrev(); if(!ehAdmin()) return html;
-  const extra=cardAoVivoAdm()+cardDriveCfg();
+  const extra=cardDriveCfg();
   if(html.indexOf('<div class="card"><h3>Membros')>=0) html=html.replace('<div class="card"><h3>Membros', extra+'<div class="card"><h3>Membros');
   else html=html.replace('</div></div>', extra+'</div></div>');
   return html;
@@ -2593,24 +2546,12 @@ ROTAS.perfil=function(){ let html=_perfPrev();
   const btn = perm==='granted' ? '<p style="font-size:12.5px;color:var(--verde-claro)">\uD83D\uDD14 Notificações ativadas neste aparelho.</p>'
     : perm==='unsupported' ? '<p style="font-size:12.5px;color:#9aa">Notificações não suportadas neste navegador.</p>'
     : '<button class="mini-btn" onclick="pedirPermissaoNotif()">\uD83D\uDD14 Ativar notificações neste aparelho</button>';
-  const card='<div class="card"><h3>Notificações do app</h3><p style="font-size:12.5px;color:#556;margin-bottom:8px">Receba avisos de novo SETLIST, escala e culto ao vivo.</p>'+btn+'</div>';
+  const card='<div class="card"><h3>Notificações do app</h3><p style="font-size:12.5px;color:#556;margin-bottom:8px">Receba avisos de novo SETLIST, escala e outros avisos do ministério.</p>'+btn+'</div>';
   const i=html.lastIndexOf('</div>'); return i>=0 ? (html.slice(0,i)+card+html.slice(i)) : (html+card);
 };
 
 const _abrirPrevV2=abrirMusica;
-abrirMusica=function(id,aba){ _abrirPrevV2(id,aba); _viewAtual=function(){ abrirMusica(id,aba); };
-  if(!ehAdmin()) return;
-  const c=document.getElementById('content'); if(!c) return;
-  const page=c.querySelector('.page')||c;
-  const liveHere=AO_VIVO.ativo&&AO_VIVO.musica_id===id;
-  const bar=document.createElement('div'); bar.className='card'; bar.style.cssText='border-left:4px solid #c0392b;margin-top:4px';
-  const acts = !AO_VIVO.ativo
-    ? '<button class="mini-btn" onclick="iniciarAoVivo(\''+id+'\',\''+(aba||'cifra')+'\')">\u25B6 Iniciar ao vivo</button>'
-    : (liveHere ? '<button class="mini-btn sec" onclick="encerrarAoVivo()">\u23F9 Encerrar</button>'
-                : '<button class="mini-btn" onclick="trocarAoVivo(\''+id+'\',\''+(aba||'cifra')+'\')">\uD83D\uDD04 Trazer p/ esta</button> <button class="mini-btn sec" onclick="encerrarAoVivo()">\u23F9 Encerrar</button>');
-  bar.innerHTML='<h3>\uD83D\uDD34 Culto ao vivo</h3><p style="font-size:13px;color:#556;margin-bottom:8px">'+(AO_VIVO.ativo?(liveHere?'Transmitindo ESTA música.':'Ao vivo em outra música.'):'Transmita esta música para todos acompanharem.')+'</p><div style="display:flex;gap:8px;flex-wrap:wrap">'+acts+'</div>';
-  page.appendChild(bar);
-};
+abrirMusica=function(id,aba){ _abrirPrevV2(id,aba); _viewAtual=function(){ abrirMusica(id,aba); }; };
 
 const _edPrevV2=editorCifra;
 editorCifra=function(id){ _edPrevV2(id);
@@ -2860,6 +2801,12 @@ function bindZoomView(){
   el.addEventListener('touchend',function(e){ if(e.touches.length<2) startDist=0; });
   el.addEventListener('wheel',function(e){ if(e.ctrlKey){ e.preventDefault(); _zoomScale += (e.deltaY<0?0.08:-0.08); _clampZoom(); _applyZoom(); } },{passive:false});
 }
+
+/* v176: uma tela de música/hino aberta NUNCA é redesenhada sozinha (tempo real, sync, volta do
+   segundo plano). Era isso que fazia a cifra pular, voltar de tamanho e "tremer". */
+window.__telaFixa=function(){
+  try{ return !!(document.getElementById('zoomTarget') || document.querySelector('#content .cc-song, #content .hcc-page, #content .cc-head')); }catch(e){ return false; }
+};
 
 /* ---- Tamanho da fonte do app (persistente, sem estourar a tela) ---- */
 function appFontScale(){ let v=parseInt(localStorage.getItem('ibnm_fscale')||'100',10); if(isNaN(v)||v<100) v=100; if(v>150) v=150; return v; }

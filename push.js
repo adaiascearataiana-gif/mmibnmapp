@@ -21,7 +21,6 @@ const TIPOS=[
   ['avisos','📣 Avisos do ADM'],
   ['aniversarios','🎂 Aniversários'],
   ['academia','📚 Materiais de estudo'],
-  ['aovivo','🔴 Culto ao vivo'],
   ['cadastro','📝 Lembretes do meu cadastro'],
   ['presenca','✅ Confirmações de presença (ADM)']
 ];
@@ -34,7 +33,6 @@ const DESC={
   avisos:'Comunicados enviados pelos administradores.',
   aniversarios:'Aniversariantes do Ministério.',
   academia:'Quando chegar material novo de estudo.',
-  aovivo:'Quando um culto começar ao vivo.',
   cadastro:'Lembretes para completar o seu perfil.',
   presenca:'Quem confirmou ou não poderá ir na escala (só para ADM).'
 };
@@ -48,7 +46,6 @@ function tipoDe(n){
   if(/^mus:|^go:musicas/.test(l) || /musica(s)? nova|nova musica/.test(t)) return 'musicas';
   if(/^go:academia/.test(l) || /material/.test(t)) return 'academia';
   if(ic==='🎂' || ic==='🎉' || /aniver/.test(t)) return 'aniversarios';
-  if(/^aovivo/.test(l) || /ao vivo|transmiss/.test(t)) return 'aovivo';
   if(/^go:perfil/.test(l) || /cadastro/.test(t)) return 'cadastro';
   return 'avisos';
 }

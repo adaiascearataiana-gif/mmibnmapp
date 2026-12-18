@@ -23,29 +23,6 @@ function medirTopo(){
 }
 addEventListener('resize', medirTopo);
 setInterval(medirTopo, 1500);
-if(typeof atualizaBannerVivo==='function'){
-  const _abv=atualizaBannerVivo;
-  window.atualizaBannerVivo=atualizaBannerVivo=function(){
-    _abv();
-    const b=document.getElementById('vivoBanner');
-    document.body.style.paddingTop='';                 /* a faixa agora empurra a barra verde, não o conteúdo */
-    document.body.classList.toggle('ao-vivo', !!b);
-    if(b && AO_VIVO && String(AO_VIVO.musica_id||'').indexOf('cc:')===0){
-      const n=+String(AO_VIVO.musica_id).slice(3);
-      const h=(window.HINOS||[]).find(x=>x.n===n);
-      b.innerHTML='🔴 AO VIVO — Hino '+n+(h?' · '+esc(h.titulo):'')+(ehAdmin()?' <span style="font-weight:400">(toque p/ encerrar)</span>':' <span style="font-weight:400">(acompanhando)</span>');
-      b.onclick=function(){ if(ehAdmin()){ if(confirm('Encerrar a transmissão ao vivo?')) encerrarAoVivo(); } else if(window.cantorAbrir) window.cantorAbrir(n); };
-    }
-    if(b && AO_VIVO && String(AO_VIVO.musica_id||'').indexOf('hr:')===0){
-      const n=+String(AO_VIVO.musica_id).slice(3);
-      const h=(window.HARPA||[]).find(x=>x.n===n);
-      b.innerHTML='🔴 AO VIVO — Harpa '+n+(h?' · '+esc(h.titulo):'')+(ehAdmin()?' <span style="font-weight:400">(toque p/ encerrar)</span>':' <span style="font-weight:400">(acompanhando)</span>');
-      b.onclick=function(){ if(ehAdmin()){ if(confirm('Encerrar a transmissão ao vivo?')) encerrarAoVivo(); } else if(window.harpaAbrir) window.harpaAbrir(n); };
-    }
-    medirTopo();
-  };
-}
-
 /* ---------- 2) tempo real: atualiza a tela SEM pular para o topo ---------- */
 if(typeof agendarReload==='function'){
   window.agendarReload=agendarReload=function(){
@@ -54,13 +31,12 @@ if(typeof agendarReload==='function'){
       await cloudCarregarTudo();
       if(!$('#appShell').classList.contains('hidden')){
         montaMenu(); atualizaBadge();
-        if(!_editando && _viewAtual && !document.querySelector('.modal-bg.show')){
+        if(!_editando && _viewAtual && !document.querySelector('.modal-bg.show') && !(window.__telaFixa&&window.__telaFixa())){
           const y=window.scrollY;
           try{ _viewAtual(); }catch(e){}
           window.scrollTo(0,y);
         }
       }
-      try{ aplicarAoVivo(); }catch(e){}
     },350);
   };
 }
@@ -305,7 +281,7 @@ if(typeof renderMusica==='function'){
 /* zoom da cifra/letra: lembra o tamanho escolhido */
 if(typeof bindZoomView==='function'){
   const _bz=bindZoomView;
-  window.bindZoomView=bindZoomView=function(){ _bz(); const v=parseFloat(localStorage.getItem('ibnm_zoom')||'1'); if(v>=0.7&&v<=2.8){ _zoomScale=v; _applyZoom(); } };
+  window.bindZoomView=bindZoomView=function(){ _bz(); try{ if(!localStorage.getItem('ibnm_zoom_v176')){ localStorage.setItem('ibnm_zoom_v176','1'); localStorage.setItem('ibnm_zoom','1'); } }catch(e){} const v=parseFloat(localStorage.getItem('ibnm_zoom')||'1'); if(v>=0.7&&v<=2.8){ _zoomScale=v; _applyZoom(); } };
   const _az=_applyZoom;
   window._applyZoom=_applyZoom=function(){ _az(); try{ localStorage.setItem('ibnm_zoom',String(_zoomScale)); }catch(e){} };
 }
@@ -321,38 +297,6 @@ const letra1 = t => normTxt(t).replace(/^[^a-z0-9]+/,'').charAt(0).toUpperCase()
 /* listaMusicasHTML/renderListaMusicas: movidos para o index.html (lote9 —
    abas Todos|Culto|Telegram, coleções/tema e paginação). */
 
-/* ---------- 6) AO VIVO com hinos do Cantor Cristão ---------- */
-window.ccAoVivo=function(n){
-  const id='cc:'+n;
-  if(!ehAdmin()) return;
-  if(AO_VIVO&&AO_VIVO.ativo){
-    if(AO_VIVO.musica_id===id){ if(confirm('Encerrar a transmissão ao vivo?')) encerrarAoVivo(); return; }
-    trocarAoVivo(id,'cifra');
-  } else iniciarAoVivo(id,'cifra');
-  setTimeout(()=>{ try{ if(window.cantorRedesenhar) window.cantorRedesenhar(); }catch(e){} },500);
-};
-window.hrAoVivo=function(n){
-  const id='hr:'+n;
-  if(!ehAdmin()) return;
-  if(AO_VIVO&&AO_VIVO.ativo){
-    if(AO_VIVO.musica_id===id){ if(confirm('Encerrar a transmissão ao vivo?')) encerrarAoVivo(); return; }
-    trocarAoVivo(id,'cifra');
-  } else iniciarAoVivo(id,'cifra');
-  setTimeout(()=>{ try{ if(window.harpaAbrir && document.querySelector('.cc-song')) window.harpaAbrir(n); }catch(e){} },500);
-};
-if(typeof aplicarAoVivo==='function'){
-  const _av=aplicarAoVivo;
-  window.aplicarAoVivo=aplicarAoVivo=function(force){
-    const id=AO_VIVO&&AO_VIVO.ativo? String(AO_VIVO.musica_id||'') : '';
-    const ehHino=id.indexOf('cc:')===0, ehHarpa=id.indexOf('hr:')===0;
-    if(!ehHino && !ehHarpa) return _av(force);
-    atualizaBannerVivo();
-    if(ehAdmin()) return;
-    const key=id+'|hino'; if(!force && key===_liveLast) return; _liveLast=key;
-    if(ehHino && window.cantorAbrir) window.cantorAbrir(+id.slice(3));
-    if(ehHarpa && window.harpaAbrir) window.harpaAbrir(+id.slice(3));
-  };
-}
 
 /* ---------- 7) link direto e atalhos (#hino-123, ?go=cantor) ---------- */
 function abrirLinkDireto(){
@@ -387,7 +331,7 @@ if(typeof iniciarApp==='function'){
 }
 addEventListener('hashchange',()=>{ if(/^#hino-\d+/.test(location.hash) && !$('#appShell').classList.contains('hidden')) abrirLinkDireto(); });
 /* se o app já tinha iniciado antes deste arquivo carregar */
-if(typeof _booted!=='undefined' && _booted) setTimeout(()=>{ medirTopo(); try{ atualizaBannerVivo(); aplicarAoVivo(true); }catch(e){} abrirLinkDireto(); },50);
+if(typeof _booted!=='undefined' && _booted) setTimeout(()=>{ medirTopo(); abrirLinkDireto(); },50);
 medirTopo();
 })();
 

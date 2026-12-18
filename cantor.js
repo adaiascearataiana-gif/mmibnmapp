@@ -461,7 +461,6 @@ function abrirHino(n, keepScroll){
   const introImg = introExiste(h.n) ? '<div class="cc-intro"><span class="tag">Intro</span><img loading="lazy" src="cc-intro/p'+String(h.n).padStart(3,'0')+'.jpg" alt="Introdução do hino '+h.n+'" onerror="this.closest(\'.cc-intro\').style.display=\'none\'"></div>' : '';
   const missingBox = h.missing ? '<div class="cc-missing">⚠️ '+(h.creditos&&h.creditos[0]?esc(h.creditos[0]):'Página não incluída no PDF de origem.')+'</div>' : '';
   const ytl=ytLinks[n];
-  let vivoAqui=false, vivoOutro=false; try{ vivoAqui=!!(AO_VIVO&&AO_VIVO.ativo&&AO_VIVO.musica_id==='cc:'+n); vivoOutro=!!(AO_VIVO&&AO_VIVO.ativo)&&!vivoAqui; }catch(e){}
   const html=''+
   '<div class="cc-hbar">'+
     '<button class="ib" onclick="cantorVoltar()">‹ Hinos</button>'+
@@ -491,7 +490,6 @@ function abrirHino(n, keepScroll){
       '<button class="tog" id="tsc" aria-pressed="'+(scrollOn?'true':'false')+'" onclick="cantorScroll()">'+(scrollOn?'⏸ Pausar rolagem':'▶ Rolagem')+'</button>'+
       (ytl?'<a class="tog cc-yt-chip" href="'+ytUrl(ytl)+'" target="_blank" rel="noopener">▶ Ouvir no YouTube</a>':'')+
       (adm?'<button class="tog" onclick="cantorYtSheet('+n+')">'+(ytl?'✎ Link do YouTube':'🔗 Link do YouTube')+'</button>':'')+
-      (adm&&window.ccAoVivo?'<button class="tog cc-live'+(vivoAqui?' on':'')+'" onclick="ccAoVivo('+n+')">'+(vivoAqui?'⏹ Encerrar ao vivo':(vivoOutro?'🔴 Trazer ao vivo p/ este':'🔴 Ao vivo'))+'</button>':'')+
       (adm?'<button class="tog cc-edit" id="ted" aria-pressed="'+editMode+'" onclick="cantorEditToggle('+n+')">'+(editMode?'Concluir edição':'Editar cifras')+'</button>':'')+
     '</div>'+
     (editMode?'<div class="cc-hint">Toque numa sílaba para pôr ou trocar o acorde. Toque em ✎ para editar a linha inteira.'+(isEdited(n)?'<br><button class="tog" onclick="cantorRst('+n+')">Restaurar cifras originais deste hino</button>':'')+'</div>':'')+
