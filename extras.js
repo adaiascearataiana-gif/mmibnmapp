@@ -376,9 +376,10 @@ function letraHTML(h,harpa){
       if(/^\[[^\]]+\]$/.test(t)){ cur={coro:/coro|refr/i.test(t),ls:[]}; blocos.push(cur); return; }
       if(window.__ehLinhaDeAcordes && __ehLinhaDeAcordes(l)) return;
       if(!cur){ cur={coro:false,ls:[]}; blocos.push(cur); } cur.ls.push(t); });
-    return '<div class="cc-letra"><div class="cl-top"><div class="cl-t">'+e(h.n+' · '+h.titulo)+'</div><div class="cl-z"><button onclick="'+fs+'(-2)">A−</button><button onclick="'+fs+'(2)">A+</button></div></div>'+
+    return '<div class="cc-letra"><div class="cl-top"><div class="cl-t">'+e(h.n+' · '+h.titulo)+'</div>'+'<button type="button" class="cl-cp" onclick="copiarLetra(this)">📋 Copiar letra</button>'+'<div class="cl-z"><button onclick="'+fs+'(-2)">A−</button><button onclick="'+fs+'(2)">A+</button></div></div>'+
       blocos.filter(b=>b.ls.length).map(b=>{ if(!b.coro) est++; return '<div class="cl-p'+(b.coro?' coro':'')+'"><span class="cl-r">'+(b.coro?'Coro':est)+'</span>'+b.ls.map(x=>'<div>'+e(limpaLetra(x))+'</div>').join('')+'</div>'; }).join('')+'</div>'; }
   return '<div class="cc-letra"><div class="cl-top"><div class="cl-t">'+e(h.n+' · '+h.titulo)+'</div>'+
+    '<button type="button" class="cl-cp" onclick="copiarLetra(this)">📋 Copiar letra</button>'+
     '<div class="cl-z"><button onclick="'+fs+'(-2)" aria-label="Diminuir letra">A−</button><button onclick="'+fs+'(2)" aria-label="Aumentar letra">A+</button></div></div>'+(h.partes||[]).map((p,pi)=>{
     const coro=p.tipo==='coro'; if(!coro) est++;
     return '<div class="cl-p'+(coro?' coro':'')+'"><span class="cl-r">'+(coro?'Coro':est)+'</span>'+(p.linhas||[]).map((l,li)=>{ const t=limpaLetra(linhaEd(ed,pi,li,l)); return t? '<div>'+e(t)+'</div>' : ''; }).join('')+'</div>';
@@ -3846,6 +3847,9 @@ body.modo-culto .cifra-box{font-size:1.08em}
 .cc-letra .cl-top{display:flex;align-items:center;gap:8px;margin-bottom:10px}
 .cc-letra .cl-t{flex:1;font-weight:900;color:var(--verde-escuro);font-size:16px}
 .cc-letra .cl-z{display:flex;gap:6px}
+.cl-cp{border:1px solid #cfdad4;background:#e9f5ef;color:var(--verde-escuro);font-weight:800;font-size:13px;border-radius:10px;padding:7px 10px;white-space:nowrap}
+.cl-cp:active{transform:scale(.96)}
+.cc-letra .cl-top{flex-wrap:wrap}
 .cc-letra .cl-z button{width:40px;height:34px;border-radius:10px;border:1px solid #cfdad4;background:#f4f8f6;font-weight:900;color:var(--verde-escuro);font-size:14px}
 .cc-tools{display:flex!important;flex-direction:column;align-items:stretch!important;gap:8px!important}
 .cc-seg{display:flex;background:#e6efea;border-radius:12px;padding:3px;gap:3px}
@@ -4155,4 +4159,39 @@ white-space:pre-wrap;font-family:inherit;font-size:14px;background:#f6faf8;borde
 body.au-mini-aberta .fab{bottom:142px}
 body.au-mini-aberta .toast{bottom:144px}
 `; document.head.appendChild(st);
+})();
+
+
+/* ======================= COPIAR LETRA (v177) =======================
+   Botão "📋 Copiar letra" na aba Letra de TODAS as músicas e hinos (Cantor, Harpa, HCC).
+   Copia a letra inteira, exatamente como está na tela. */
+(function(){
+  function textoHino(box){
+    var out=[]; var t=box.querySelector('.cl-t'); if(t) out.push(t.textContent.trim(),'');
+    box.querySelectorAll('.cl-p').forEach(function(p){
+      var r=p.querySelector('.cl-r'); var rot=r?r.textContent.trim():''; var coro=p.classList.contains('coro');
+      out.push(coro?'Coro:':(rot?rot+'.':''));
+      p.querySelectorAll(':scope > div').forEach(function(d){ out.push(d.textContent); });
+      out.push('');
+    });
+    return out.join('\n').replace(/\n{3,}/g,'\n\n').trim();
+  }
+  function copia(txt){
+    function ok(){ try{ toast('📋 Letra copiada!'); }catch(e){} }
+    function velho(){
+      try{ var ta=document.createElement('textarea'); ta.value=txt; ta.setAttribute('readonly',''); ta.style.cssText='position:fixed;left:-9999px;top:0;opacity:0';
+        document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0,txt.length); var r=document.execCommand('copy'); ta.remove();
+        if(r) ok(); else toast('Não consegui copiar. Segure sobre a letra para copiar.'); }catch(e){ try{ toast('Não consegui copiar.'); }catch(_){} }
+    }
+    if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(txt).then(ok,velho); } else velho();
+  }
+  window.copiarLetra=function(btn){
+    try{
+      var txt='', box=btn.closest&&btn.closest('.cc-letra');
+      if(box) txt=textoHino(box);
+      else { var lb=document.querySelector('#content .letra-box'); if(lb) txt=lb.textContent; }
+      if(!txt || !txt.trim()) return toast('Esta música ainda não tem letra.');
+      copia(txt);
+    }catch(e){ try{ toast('Não consegui copiar.'); }catch(_){} }
+  };
 })();

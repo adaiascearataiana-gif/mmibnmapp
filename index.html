@@ -1261,6 +1261,7 @@ function renderMusica(){
       <div class="cifra-box" id="zoomTarget" data-base="14">${m.cifra? renderCifraView(m.cifra) : '<span style="color:#aab">Cifra ainda não cadastrada.</span>'}</div>`;
   } else if(abaAtual==='letra'){
     corpo = `
+      ${m.letra?'<button type="button" class="mini-btn" style="margin-bottom:10px" onclick="copiarLetra(this)">📋 Copiar letra</button>':''}
       <div class="zoom-bar"><button type="button" onclick="zoomView(-1)">A−</button><span class="zh">Tamanho</span><button type="button" onclick="zoomView(1)">A+</button><button type="button" class="rst" onclick="zoomView(0)">Resetar</button></div>
       <div class="letra-box" id="zoomTarget" data-base="16">${m.letra? esc(m.letra) : '<span style="color:#aab">Letra ainda não cadastrada.</span>'}</div>`;
   } else {
@@ -2403,7 +2404,7 @@ async function salvarDriveCfg(){
   _gisTok=null; _gisExp=0; toast('Client ID salvo!'); go('admin');
 }
 /* ---------- PWA + NOTIFICACOES ---------- */
-window.APP_V='v176';
+window.APP_V='v177';
 /* Confere a versão direto na rede (sem depender do ciclo do service worker):
    se o sw.js estiver à frente do que está rodando, limpa os caches do app
    e recarrega — a página vem nova da rede e os scripts também. */

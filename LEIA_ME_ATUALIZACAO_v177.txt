@@ -1,0 +1,8 @@
+ATUALIZAÇÃO v177 — BOTÃO "COPIAR LETRA"
+
+- Na aba Letra de TODAS as músicas (as do app) aparece o botão "📋 Copiar letra", logo acima do texto. Copia a letra inteira, exatamente como está (quebras de linha e espaços preservados).
+- Nos hinos (Cantor Cristão, Harpa e HCC), o botão fica no topo do cartão da letra e copia: título, número de cada estrofe, "Coro:" e todas as linhas, na ordem em que aparecem.
+- Se a música não tem letra cadastrada, o botão não aparece (nos hinos, avisa que não há letra).
+
+INCLUI as versões v175 (rascunho automático) e v176 (cifra sem tremor, sem Culto ao vivo).
+ARQUIVOS: index.html, sw.js, extras.js + (v175/v176) rascunho.js, melhorias.js, sync.js, push.js, avisos.js, papeis.js, cantor.js, harpa.js.
