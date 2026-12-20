@@ -617,7 +617,7 @@ function cardEventos(sl,titulo,ctx){
     h+='</div>';
     if(a && !(_plReord&&_plReordCtx===ctx)){
       h+= done
-        ? '<div class="pl-ev-ok">✅ EVENTO CONCLUÍDO - HISTÓRICO ENVIADO'+(ev.concluido_auto?' (automático, à meia-noite)':'')+'</div>'
+        ? '<div class="pl-ev-ok">✅ Enviado ao Histórico'+(ev.concluido_auto?' (automático, à meia-noite)':'')+'</div>'
         : '<button class="pl-ev-todo" onclick="concluirEvento(\''+ctx+'\','+i+')">CONCLUIR EVENTO</button>';
     }
     h+='</div>';

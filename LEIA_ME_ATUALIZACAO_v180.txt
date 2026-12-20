@@ -1,0 +1,2 @@
+v180 — O aviso verde do evento concluído agora diz "Enviado ao Histórico" (antes: "EVENTO CONCLUÍDO - HISTÓRICO ENVIADO").
+Arquivo: culto.js (+ index.html e sw.js da versão). Inclui v175 a v179.
