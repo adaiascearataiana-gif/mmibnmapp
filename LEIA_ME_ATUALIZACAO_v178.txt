@@ -1,0 +1,12 @@
+ATUALIZAÇÃO v178 — PLANILHA DO HISTÓRICO PROFISSIONAL
+
+O botão "⬇ Planilha" (antes "⬇ CSV") em "Músicas que já cantamos" agora gera um arquivo Excel (.xlsx) formatado:
+- Título verde com faixa dourada, subtítulo com total de registros, período e data de geração.
+- Cabeçalho colorido, bordas em todas as células, linhas zebradas e colunas com largura certa (nada sobreposto; textos longos quebram em duas linhas).
+- Datas de verdade (dd/mm/aaaa), a primeira linha de cada data destacada, separador forte entre datas diferentes.
+- Coluna Tom em destaque e link do vídeo clicável ("▶ Abrir").
+- Cabeçalho congelado, filtros em todas as colunas, pronta para imprimir (paisagem, cabeçalho repetido).
+- Aba "Resumo": indicadores, eventos, músicas mais cantadas (top 15) e artistas mais cantados (top 10).
+Respeita os filtros ativos na tela. Precisa de internet na hora de gerar (baixa a biblioteca ExcelJS); sem internet, gera o CSV simples como antes.
+
+INCLUI v175 a v177. ARQUIVOS: cantadas.js, index.html, sw.js, extras.js, rascunho.js, melhorias.js, sync.js, push.js, avisos.js, papeis.js, cantor.js, harpa.js, LEIA-MEs.

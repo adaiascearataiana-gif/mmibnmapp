@@ -1,0 +1,13 @@
+ATUALIZAÇÃO v179 — BUSCAR MÚSICA ONLINE (SÓ ADM)
+
+COMO USAR
+1) Músicas → digite a palavra-chave na busca (ex.: "Ele é exaltado") → toque em "🌐 Buscar online" (ou toque direto e digite lá).
+2) Aparece a lista de títulos/artistas encontrados na internet. Músicas que já existem no app aparecem marcadas "já está no app".
+3) Toque em "Puxar letra": o app baixa a letra e mostra para conferir (você pode corrigir o texto).
+4) Toque em "✅ Adicionar ao app" (música nova) ou "✅ Colocar em “…”" (se já existir, grava a letra nela). 
+5) Se a música ainda não tem cifra, o app abre direto o assistente de cifra: link para a cifra no Cifra Club, copie, toque em "Colar cifra copiada" e confirme. A cifra entra no padrão do app (fonte Courier, acordes em negrito e coloridos, alinhamento mantido) e continua editável.
+Se a letra não for encontrada, o app oferece "Procurar no Google".
+
+FONTES: Vagalume (principal) e lyrics.ovh (reserva). Funciona só com internet.
+INCLUI v175 a v178.
+ARQUIVOS: buscaonline.js (novo), index.html, sw.js + (anteriores) cantadas.js, rascunho.js, melhorias.js, sync.js, extras.js, push.js, avisos.js, papeis.js, cantor.js, harpa.js, LEIA-MEs.

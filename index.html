@@ -2404,7 +2404,7 @@ async function salvarDriveCfg(){
   _gisTok=null; _gisExp=0; toast('Client ID salvo!'); go('admin');
 }
 /* ---------- PWA + NOTIFICACOES ---------- */
-window.APP_V='v177';
+window.APP_V='v179';
 /* Confere a versão direto na rede (sem depender do ciclo do service worker):
    se o sw.js estiver à frente do que está rodando, limpa os caches do app
    e recarrega — a página vem nova da rede e os scripts também. */
@@ -3128,5 +3128,6 @@ if(typeof ligarRealtime==='function'){
 <script src="extras.js"></script>
 <script src="partitura-pdf.js"></script>
 <script src="rascunho.js"></script>
+<script src="buscaonline.js"></script>
 </body>
 </html>

@@ -92,8 +92,9 @@ window.ctFiltro=function(k,v){ F[k]=v; if(k==='mes'||k==='ano') F.data=''; if(k=
 window.ctOrdem=function(){ F.ord=(F.ord==='recentes')?'antigas':'recentes'; try{ localStorage.setItem('ibnm_ct_ord',F.ord); }catch(e){} go('cantadas'); };
 window.ctBusca=function(v){ F.q=v; atualiza(); };
 window.ctLimpar=function(){ Object.assign(F,{q:'',letra:'',artista:'',culto:'',evento:'',mes:'',ano:'',data:'',dia:'',tema:''}); go('cantadas'); };
-window.ctCSV=function(){ try{
-  const rows=filtrar(); if(!rows.length) return toast('Nada para exportar.');
+/* ---- v178: exporta uma PLANILHA EXCEL formatada (.xlsx): título, cores, bordas, filtros,
+        linhas zebradas, link clicável, aba de resumo. Se não conseguir, cai no CSV simples. ---- */
+function ctCsvSimples(rows){
   const q=s=>'"'+String(s==null?'':s).replace(/"/g,'""')+'"';
   const lin=['data;dia;evento;musica;artista;cantor;tom;link'];
   rows.forEach(x=>{ const m=x.m; lin.push([x.data,x.dia,x.evento,m.m,x.artista,x.cantor||'',m.t||'',m.w||''].map(q).join(';')); });
@@ -101,7 +102,120 @@ window.ctCSV=function(){ try{
   const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='historico_musicas.csv';
   document.body.appendChild(a); a.click(); a.remove();
   toast('CSV exportado ✓ ('+rows.length+' registros)');
-}catch(e){ toast('Erro ao exportar.'); } };
+}
+function carregaExcelJS(){
+  return new Promise((ok,err)=>{
+    if(window.ExcelJS) return ok(window.ExcelJS);
+    const sc=document.createElement('script'); sc.src='https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';
+    sc.onload=()=>window.ExcelJS?ok(window.ExcelJS):err(new Error('sem ExcelJS')); sc.onerror=()=>err(new Error('falha ao carregar'));
+    document.head.appendChild(sc);
+  });
+}
+const X_VERDE='FF0F5132', X_VERDE2='FF1E7A55', X_CLARO='FFEAF4EE', X_ZEBRA='FFF6FAF7', X_BORDA='FFC9D6CF', X_OURO='FFE8B923', X_TXT='FF1F2D27';
+function xBorda(cor,est){ const b={style:est||'thin',color:{argb:cor||X_BORDA}}; return {top:b,left:b,bottom:b,right:b}; }
+async function ctXLSX(rows){
+  const EJ=await carregaExcelJS();
+  const wb=new EJ.Workbook(); wb.creator='MM IBNM'; wb.created=new Date();
+  const ws=wb.addWorksheet('Histórico',{views:[{state:'frozen',ySplit:4,showGridLines:false}],
+    pageSetup:{orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,paperSize:9,margins:{left:.4,right:.4,top:.6,bottom:.6,header:.3,footer:.3}}});
+  const cols=[['Nº',6],['Data',13],['Dia',14],['Evento',24],['Música',42],['Artista / Grupo',30],['Cantor(a)',22],['Tom',8],['Vídeo',13]];
+  ws.columns=cols.map(c=>({width:c[1]}));
+  const N=cols.length;
+  /* título */
+  ws.mergeCells(1,1,1,N); const t=ws.getCell(1,1);
+  t.value='🎵  MINISTÉRIO DE MÚSICA IBNM — HISTÓRICO DE MÚSICAS';
+  t.font={name:'Calibri',size:18,bold:true,color:{argb:'FFFFFFFF'}}; t.alignment={vertical:'middle',horizontal:'center'};
+  t.fill={type:'pattern',pattern:'solid',fgColor:{argb:X_VERDE}}; ws.getRow(1).height=38;
+  ws.mergeCells(2,1,2,N); const sub=ws.getCell(2,1);
+  const datas=rows.map(x=>x.dt).filter(Boolean).sort((a,b)=>a-b);
+  const per=datas.length? fmt(datas[0])+' a '+fmt(datas[datas.length-1]) : '—';
+  const hoje=new Date();
+  sub.value=rows.length+' registros   •   Período: '+per+'   •   Gerado em '+fmt(hoje)+' às '+String(hoje.getHours()).padStart(2,'0')+':'+String(hoje.getMinutes()).padStart(2,'0');
+  sub.font={name:'Calibri',size:11,italic:true,color:{argb:'FF3B4A43'}}; sub.alignment={vertical:'middle',horizontal:'center'};
+  sub.fill={type:'pattern',pattern:'solid',fgColor:{argb:X_CLARO}}; ws.getRow(2).height=22;
+  ws.mergeCells(3,1,3,N); ws.getCell(3,1).fill={type:'pattern',pattern:'solid',fgColor:{argb:X_OURO}}; ws.getRow(3).height=5;
+  /* cabeçalho */
+  const hr=ws.getRow(4); hr.height=30;
+  cols.forEach((c,i)=>{ const cell=hr.getCell(i+1); cell.value=c[0];
+    cell.font={name:'Calibri',size:12,bold:true,color:{argb:'FFFFFFFF'}};
+    cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:X_VERDE2}};
+    cell.alignment={vertical:'middle',horizontal:(i===0||i===1||i===2||i===7||i===8)?'center':'left',indent:(i>=3&&i!==7&&i!==8)?1:0};
+    cell.border=xBorda('FF0B3D26','thin'); });
+  /* linhas */
+  let anterior='', faixa=0;
+  rows.forEach((x,i)=>{
+    const m=x.m; const r=ws.getRow(5+i);
+    if(x.data!==anterior){ anterior=x.data; faixa++; }
+    const zebra=(faixa%2===0);
+    const dt=x.dt? new Date(Date.UTC(x.dt.getFullYear(),x.dt.getMonth(),x.dt.getDate())) : 'Sem data';
+    const tom=(m.t&&!/^x+$/i.test(String(m.t).trim()))? String(m.t).trim() : '';
+    const vals=[i+1,dt,x.dia||'',x.evento||'',m.m||'',x.artista||'',x.cantor||'',tom,m.w? {text:'▶ Abrir',hyperlink:m.w}:''];
+    vals.forEach((v,k)=>{ const c=r.getCell(k+1); c.value=v;
+      c.font={name:'Calibri',size:11,color:{argb:X_TXT},bold:(k===4)};
+      c.fill={type:'pattern',pattern:'solid',fgColor:{argb:zebra?X_ZEBRA:'FFFFFFFF'}};
+      c.border=xBorda();
+      c.alignment={vertical:'middle',wrapText:true,horizontal:(k===0||k===1||k===2||k===7||k===8)?'center':'left',indent:(k>=3&&k!==7&&k!==8)?1:0};
+      if(k===1&&v instanceof Date) c.numFmt='dd/mm/yyyy';
+      if(k===0) c.font={name:'Calibri',size:10,color:{argb:'FF7A8A82'}};
+      if(k===8&&m.w) c.font={name:'Calibri',size:11,underline:true,bold:true,color:{argb:'FFC0392B'}};
+      if(k===7&&tom) c.font={name:'Calibri',size:11,bold:true,color:{argb:X_VERDE}};
+    });
+    /* nova data = linha mais forte em cima e data destacada */
+    const nova=(i===0)||(rows[i-1].data!==x.data);
+    if(nova&&i>0){ for(let k=1;k<=N;k++){ const c=r.getCell(k); c.border=Object.assign({},c.border,{top:{style:'medium',color:{argb:X_VERDE2}}}); } }
+    if(nova){ const c=r.getCell(2); c.font={name:'Calibri',size:11,bold:true,color:{argb:X_VERDE}}; }
+    const ch=Math.max(String(m.m||'').length/40, String(x.artista||'').length/28, String(x.evento||'').length/22, String(x.cantor||'').length/20);
+    r.height=Math.max(24, Math.ceil(ch)*17+8);
+  });
+  const ult=4+rows.length;
+  ws.autoFilter={from:{row:4,column:1},to:{row:ult,column:N}};
+  ws.pageSetup.printTitlesRow='4:4'; ws.headerFooter={oddFooter:'MM IBNM — Histórico de músicas  &R Página &P de &N'};
+  /* rodapé da tabela */
+  const fr=ws.getRow(ult+1); ws.mergeCells(ult+1,1,ult+1,N); const fc=fr.getCell(1);
+  fc.value='Total: '+rows.length+' músicas registradas'; fc.font={name:'Calibri',size:11,bold:true,color:{argb:'FFFFFFFF'}};
+  fc.fill={type:'pattern',pattern:'solid',fgColor:{argb:X_VERDE}}; fc.alignment={vertical:'middle',horizontal:'center'}; fr.height=24;
+
+  /* ---- aba RESUMO ---- */
+  const rs=wb.addWorksheet('Resumo',{views:[{showGridLines:false}],pageSetup:{orientation:'portrait',fitToPage:true,fitToWidth:1,fitToHeight:0,paperSize:9}});
+  rs.columns=[{width:3},{width:46},{width:14},{width:3},{width:34},{width:14}];
+  rs.mergeCells('A1:F1'); const rt=rs.getCell('A1'); rt.value='📊  RESUMO DO HISTÓRICO'; rt.font={name:'Calibri',size:18,bold:true,color:{argb:'FFFFFFFF'}};
+  rt.alignment={vertical:'middle',horizontal:'center'}; rt.fill={type:'pattern',pattern:'solid',fgColor:{argb:X_VERDE}}; rs.getRow(1).height=36;
+  rs.mergeCells('A2:F2'); rs.getCell('A2').fill={type:'pattern',pattern:'solid',fgColor:{argb:X_OURO}}; rs.getRow(2).height=5;
+  const cont=(f)=>{ const o={}; rows.forEach(x=>{ const k=f(x); if(k) o[k]=(o[k]||0)+1; }); return Object.entries(o).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'pt')); };
+  const mus=cont(x=>tituloLimpo(x.m.m)), art=cont(x=>x.artista!=='Não informado'?x.artista:''), evs=cont(x=>x.evento), datasU=new Set(rows.map(x=>x.data)).size;
+  function bloco(row,col,titulo,linhas,cab){
+    rs.mergeCells(row,col,row,col+1); const h=rs.getCell(row,col); h.value=titulo;
+    h.font={name:'Calibri',size:12,bold:true,color:{argb:'FFFFFFFF'}}; h.fill={type:'pattern',pattern:'solid',fgColor:{argb:X_VERDE2}};
+    h.alignment={vertical:'middle',horizontal:'left',indent:1}; h.border=xBorda('FF0B3D26'); rs.getCell(row,col+1).border=xBorda('FF0B3D26'); rs.getRow(row).height=26;
+    const sh=rs.getRow(row+1); [cab[0],cab[1]].forEach((v,k)=>{ const c=sh.getCell(col+k); c.value=v; c.font={name:'Calibri',size:10,bold:true,color:{argb:X_VERDE}};
+      c.fill={type:'pattern',pattern:'solid',fgColor:{argb:X_CLARO}}; c.border=xBorda(); c.alignment={horizontal:k?'center':'left',indent:k?0:1,vertical:'middle'}; });
+    linhas.forEach((l,i)=>{ const rw=rs.getRow(row+2+i);
+      [l[0],l[1]].forEach((v,k)=>{ const c=rw.getCell(col+k); c.value=v; c.font={name:'Calibri',size:11,bold:k===1,color:{argb:X_TXT}};
+        c.fill={type:'pattern',pattern:'solid',fgColor:{argb:i%2?X_ZEBRA:'FFFFFFFF'}}; c.border=xBorda(); c.alignment={vertical:'middle',wrapText:true,horizontal:k?'center':'left',indent:k?0:1}; });
+      rw.height=Math.max(rw.height||0,22); });
+    return row+2+linhas.length;
+  }
+  /* indicadores */
+  const ind=[['Registros de músicas',rows.length],['Músicas diferentes',mus.length],['Datas de culto/evento',datasU],['Artistas / grupos',art.length]];
+  let fim1=bloco(4,2,'INDICADORES',ind,['Item','Valor']);
+  let fim2=bloco(4,5,'POR EVENTO',evs.slice(0,12),['Evento','Vezes']);
+  let linha=Math.max(fim1,fim2)+1;
+  let f3=bloco(linha,2,'🏆 MÚSICAS MAIS CANTADAS (TOP 15)',mus.slice(0,15),['Música','Vezes']);
+  let f4=bloco(linha,5,'🎤 ARTISTAS MAIS CANTADOS (TOP 10)',art.slice(0,10),['Artista / grupo','Vezes']);
+
+  const buf=await wb.xlsx.writeBuffer();
+  const blob=new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download='historico_musicas_'+hoje.getFullYear()+String(hoje.getMonth()+1).padStart(2,'0')+String(hoje.getDate()).padStart(2,'0')+'.xlsx';
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+}
+window.__ctXLSX=ctXLSX;
+window.ctCSV=async function(){
+  let rows=[]; try{ rows=filtrar(); }catch(e){}
+  if(!rows.length) return toast('Nada para exportar.');
+  try{ toast('Gerando planilha…'); await ctXLSX(rows); toast('Planilha exportada ✓ ('+rows.length+' registros)'); }
+  catch(err){ try{ ctCsvSimples(rows); }catch(e){ toast('Erro ao exportar.'); } }
+};
 window.ctFiltrosAbertos=function(){ const b=document.getElementById('ctMais'); if(!b) return; const ab=b.classList.toggle('show'); localStorage.setItem('ibnm_ct_abertos',ab?'1':''); };
 
 if(typeof ROTAS!=='undefined'){
@@ -118,7 +232,7 @@ if(typeof ROTAS!=='undefined'){
       '<button class="ct-ord" onclick="ctOrdem()">'+(F.ord==='recentes'?'⬇ Decrescente':F.ord==='antigas'?'⬆ Crescente':'⇅ Ordem')+'</button>'+
       '<select onchange="ctFiltro(\'ord\',this.value)"><option value="recentes" '+(F.ord==='recentes'?'selected':'')+'>⬇ Decrescente (mais novas)</option><option value="antigas" '+(F.ord==='antigas'?'selected':'')+'>⬆ Crescente (mais antigas)</option><option value="az" '+(F.ord==='az'?'selected':'')+'>🔤 A–Z</option><option value="mais" '+(F.ord==='mais'?'selected':'')+'>🔥 Mais cantadas</option></select>'+
       '<button id="ctLimpa" class="ct-lp" style="'+(ativos()?'':'display:none')+'" onclick="ctLimpar()">✕ Limpar</button>'+
-      ((typeof ehAdmin==='function'&&ehAdmin())?'<button class="ct-ord" onclick="ctCSV()">⬇ CSV</button>':'')+'</div>'+
+      ((typeof ehAdmin==='function'&&ehAdmin())?'<button class="ct-ord" onclick="ctCSV()">⬇ Planilha</button>':'')+'</div>'+
       '<div id="ctMais" class="ct-mais '+(aberto?'show':'')+'">'+
         '<label>🎤 Cantor / artista<select onchange="ctFiltro(\'artista\',this.value)">'+opcoes('artista',F.artista,'Todos')+'</select></label>'+
         '<label>📅 Ano<select onchange="ctFiltro(\'ano\',this.value)">'+opcoes('ano',F.ano,'Todos',(a,b)=>b.localeCompare(a))+'</select></label>'+
