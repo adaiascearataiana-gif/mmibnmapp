@@ -1,0 +1,4 @@
+v182 — No PDF das músicas, o artista/banda aparece na mesma linha do título, entre parênteses e em negrito, nos dois sumários:
+  Aclame ao Senhor (Diante do Trono) ........ 12
+Se a linha ficar comprida, o título é encurtado antes do artista. Sem artista cadastrado, só o título.
+Arquivos: pdfmusicas.js, index.html, sw.js. Inclui v175 a v181.

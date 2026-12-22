@@ -170,13 +170,23 @@
             doc.setTextColor(VERDE[0],VERDE[1],VERDE[2]); doc.setFont('helvetica','bold'); doc.setFontSize(12); doc.text(it.l,ML+5,y+5.7);
             y+=LETRA_H; return;
           }
-          var m=it.m, t=limpa(m.titulo); doc.setFont('helvetica','normal'); doc.setFontSize(10.5); doc.setTextColor(TXT[0],TXT[1],TXT[2]);
-          var maxW=larg-(comNum?18:2); while(doc.getTextWidth(t)>maxW && t.length>4) t=t.slice(0,-2);
-          if(t!==limpa(m.titulo)) t=t.replace(/\s+$/,'')+'...';
-          doc.text(t,ML+3,y+4.3);
+          var m=it.m, t=limpa(m.titulo), ar=m.artista? limpa(m.artista).replace(/\s+/g,' ').trim() : '';
+          var apos=ar? ' ('+ar+')' : '';
+          var maxW=larg-(comNum?18:(temCifra(m)?24:2));
+          doc.setFontSize(10.5);
+          function wN(x){ doc.setFont('helvetica','normal'); return doc.getTextWidth(x); }
+          function wB(x){ doc.setFont('helvetica','bold'); return doc.getTextWidth(x); }
+          /* se não couber, encurta primeiro o título; depois o artista */
+          var t0=t;
+          while(wN(t)+wB(apos)>maxW && t.length>12) t=t.slice(0,-2);
+          if(t!==t0) t=t.replace(/\s+$/,'')+'...';
+          while(wN(t)+wB(apos)>maxW && apos.length>8) apos=apos.slice(0,-5).replace(/\s+$/,'')+'...)';
+          doc.setFont('helvetica','normal'); doc.setTextColor(TXT[0],TXT[1],TXT[2]); doc.text(t,ML+3,y+4.3);
+          var wt=wN(t);
+          if(apos){ doc.setFont('helvetica','bold'); doc.text(apos,ML+3+wt,y+4.3); wt+=wB(apos); }
           if(comNum){
-            var n=String(r1.paginas[m.id]); var wn=doc.getTextWidth(n), wt=doc.getTextWidth(t);
-            doc.setTextColor(150,160,155); var x0=ML+3+wt+2, x1=ML+larg-wn-3; if(x1>x0){ var pts=Math.floor((x1-x0)/doc.getTextWidth('.')); doc.text(new Array(Math.max(pts,0)+1).join('.'),x0,y+4.3); }
+            var n=String(r1.paginas[m.id]); doc.setFont('helvetica','bold'); var wn=doc.getTextWidth(n);
+            doc.setFont('helvetica','normal'); doc.setTextColor(150,160,155); var x0=ML+3+wt+2, x1=ML+larg-wn-3; if(x1>x0){ var pts=Math.floor((x1-x0)/doc.getTextWidth('.')); doc.text(new Array(Math.max(pts,0)+1).join('.'),x0,y+4.3); }
             doc.setTextColor(VERDE[0],VERDE[1],VERDE[2]); doc.setFont('helvetica','bold'); doc.text(n,ML+larg,y+4.3,{align:'right'});
             try{ doc.link(ML,y,larg,LH_TOC,{pageNumber:r1.paginas[m.id]}); }catch(e){}
           }else if(temCifra(m)){
