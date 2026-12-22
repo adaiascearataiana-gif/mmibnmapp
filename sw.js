@@ -1,5 +1,5 @@
 /* Service Worker - Ministério de Música IBNM */
-const CACHE = 'mmibnm-v180';
+const CACHE = 'mmibnm-v181';
 const CORE = [
   './',
   './index.html',
@@ -35,6 +35,7 @@ const CORE = [
   './papeis.js',
   './rascunho.js',
   './buscaonline.js',
+  './pdfmusicas.js',
   './icon-192.png',
   './icon-512.png',
   './apple-touch-icon.png',

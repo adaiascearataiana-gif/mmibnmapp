@@ -1,0 +1,9 @@
+v181 — PDF DE TODAS AS MÚSICAS (só ADM)
+Músicas → botão "📄 PDF de todas as músicas".
+- Busca todas as músicas direto no Supabase (tabela musicas, 1000 por vez) e junta com o que estiver só no aparelho.
+- Capa com a logo do ministério: MÚSICAS MMIBNM.
+- Sumário em ordem alfabética (por letra), com número da página e link, só das músicas COM letra.
+- Sumário separado só com os títulos das músicas SEM letra (marca "tem cifra" quando houver).
+- Depois, todas as letras em ordem alfabética; marcadores (índice do leitor de PDF) por música; rodapé com número de página.
+- Arquivo baixado: MUSICAS_MMIBNM_aaaammdd.pdf. Precisa de internet (baixa a biblioteca de PDF).
+Arquivos: pdfmusicas.js (novo), index.html, sw.js. Inclui v175 a v180.
