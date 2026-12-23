@@ -1,0 +1,10 @@
+v183 — PDF DE TODAS AS CIFRAS (só ADM)
+Músicas → botão "🎸 PDF de todas as cifras". Gera UM PDF, "CIFRAS IBNM", com seções:
+  MÚSICAS (A–Z)  ·  CANTOR CRISTÃO (por número)  ·  HCC (por número)  ·  HARPA CRISTÃ (por número)
+- Capa com a logo do ministério e sumário geral (com links).
+- Em cada seção: sumário das que TÊM cifra (com número da página e link) e, separado, sumário das que NÃO têm cifra (sem nenhum acorde).
+- Lê tudo do Supabase: musicas, cantor_edits, harpa_edits e hcc_hinos, mais os hinos que já vêm no app; vale a versão corrigida pelos ADMs (inclusive hinos reescritos no editor de texto).
+- Cifra em fonte monoespaçada (Courier), acordes em negrito e coloridos acima da sílaba; estrofes e coros identificados.
+- Nas músicas, o artista aparece entre parênteses em negrito no sumário (mesmo padrão do PDF de letras).
+- Arquivo: CIFRAS_IBNM_aaaammdd.pdf (~1.200 páginas, ~3 MB). Demora de 1 a 3 minutos no celular; não feche o app. Precisa de internet.
+Arquivos: pdfcifras.js (novo), index.html, sw.js. Inclui v175 a v182.
