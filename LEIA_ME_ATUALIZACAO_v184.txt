@@ -1,0 +1,33 @@
+ATUALIZAÇÃO v184 — PDF UNIFICADO DE MÚSICAS, LETRAS E CIFRAS
+
+BASE
+Preparada a partir do branch main do repositório atualizado: commit 42c88a4 (v183), sem reaproveitar cópias locais antigas.
+
+O QUE MUDA
+- Um PDF unificado, com letra e cifra na mesma música. Quando a cifra já contém os acordes posicionados sobre a letra, essa disposição é preservada. Se a cifra vier sem letra e existir letra cadastrada separadamente, a letra é acrescentada no mesmo item.
+- Capa com o título em duas linhas, exatamente separado: “MUSICAS” / “IBNM”.
+- Mantém as seções e a ordem: MÚSICAS (A–Z), CANTOR CRISTÃO (número), HCC (número) e HARPA CRISTÃ (número).
+- Sumário principal: música/hino que tenha letra e/ou cifra. O selo da página identifica “LETRA + CIFRA”, “SÓ LETRA” ou “SÓ CIFRA”.
+- Anexo: somente títulos sem letra e sem cifra, por ordem alfabética nas MÚSICAS e numérica nos hinários.
+- Na página Músicas, o ADM terá três opções: PDF COMPLETO, PDF SEÇÃO DE HINOS (Cantor Cristão + HCC + Harpa) e PDF SÓ MÚSICAS (sem as seções dos hinários).
+- Os dados são buscados no Supabase autenticado no momento do download; as correções de Cantor/Harpa são aplicadas e as bases locais de hinos continuam incluídas.
+- Não requer SQL nem mudança de estrutura no Supabase. A biblioteca jsPDF é carregada de CDN ao gerar, então é preciso internet.
+
+ATENÇÃO AO HCC
+Na consulta do Supabase usada nesta atualização, `public.hcc_hinos` estava sem registros. Os títulos do HCC continuam na seção e, por não terem letra nem cifra cadastradas, aparecem no sumário do Anexo até que o conteúdo seja registrado no app. Os hinos do Cantor Cristão e da Harpa vêm das bases atuais do repositório.
+
+INSTALAÇÃO E PUBLICAÇÃO PELO TERMUX
+Baixe o ZIP para a pasta Downloads e rode:
+
+termux-setup-storage
+cd ~/mmibnmapp
+unzip -o ~/storage/downloads/mmibnmapp_atualizacao_v184_pdf_unificado.zip
+git status --short
+git add index.html sw.js pdfunificado.js LEIA_ME_ATUALIZACAO_v184.txt
+git commit -m "v184: unificar PDF de musicas e hinos"
+git push
+
+Se “unzip” não existir: pkg install unzip -y
+Depois que o push terminar e o site publicar, feche e abra o app. O cache do service worker passa para v184.
+
+Os botões seguem o padrão já existente no repositório: são exibidos ao ADM na página Músicas.
