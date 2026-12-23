@@ -1,0 +1,38 @@
+ATUALIZAÇÃO v185 — DIAGRAMAÇÃO EM COLUNAS DOS PDFs
+
+BASE
+Preparada a partir do branch main mais recente consultado, commit 0c4acf6 (v184). Esta atualização não foi baseada em cópias locais antigas.
+
+O QUE MUDA
+- Sumários alfabéticos (MÚSICAS) em 3 colunas; sumários numerados (Cantor Cristão, HCC e Harpa Cristã) e Anexo em 2 colunas.
+- Conteúdo de cifras diagramado em 2 colunas, com quebra de linhas ajustada à largura de cada coluna.
+- Quando a cifra de uma música cabe em uma coluna, a letra correspondente aparece na coluna ao lado, na mesma página.
+- Quando a cifra precisa das duas colunas, a letra começa na página seguinte. Se a letra também for longa, ela continua em colunas e páginas adicionais.
+- Títulos, tom/ritmo e créditos são mantidos; os hinos continuam organizados nas seções atuais.
+- A capa mantém o título exatamente como solicitado, em duas linhas: “MUSICAS” / “IBNM”.
+- Mantém os três downloads para ADM: PDF completo, PDF só músicas e PDF da seção de hinos.
+- Atualiza a versão do app e o cache do service worker para v185, para carregar os novos arquivos.
+
+ORGANIZAÇÃO MANTIDA
+- MÚSICAS (A–Z), CANTOR CRISTÃO (numérico), HCC (numérico) e HARPA CRISTÃ (numérico).
+- A regra atual permanece: itens com letra e/ou cifra no sumário principal; itens sem ambos no Anexo.
+- Os dados e correções continuam sendo buscados no Supabase, com bases locais de Cantor Cristão e Harpa Cristã. A geração do PDF ainda carrega jsPDF pela CDN e requer internet.
+
+ATENÇÃO AO HCC
+Na consulta registrada para a atualização v184, `public.hcc_hinos` estava sem registros. Sem conteúdo cadastrado, os títulos do HCC permanecem na seção e aparecem no Anexo conforme a regra atual.
+
+INSTALAÇÃO E PUBLICAÇÃO PELO TERMUX
+Baixe o ZIP para a pasta Downloads e rode:
+
+termux-setup-storage
+cd ~/mmibnmapp
+unzip -o ~/storage/downloads/mmibnmapp_atualizacao_v185_pdf_colunas.zip
+git status --short
+git add index.html sw.js pdfunificado.js LEIA_ME_ATUALIZACAO_v185.txt
+git commit -m "v185: diagramar PDFs em colunas"
+git push
+
+Se “unzip” não existir: pkg install unzip -y
+Depois que o push terminar e o site publicar, feche e abra o app. O cache do service worker passa para v185.
+
+A atualização foi preparada e validada localmente. Não foi feito commit nem push.
