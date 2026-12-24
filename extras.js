@@ -4078,78 +4078,102 @@ white-space:pre-wrap;font-family:inherit;font-size:14px;background:#f6faf8;borde
 `; document.head.appendChild(st);
 })();
 
-/* ======================= 51) 🎧 PLAYER FLUTUANTE: o áudio continua tocando ao trocar de tela =======================
-   Antes: o <audio id="plAudio"> vivia dentro da própria página da música. Ao
-   trocar de aba/tela, o #content inteiro era reescrito (innerHTML) e o player
-   era destruído junto — o áudio parava na hora.
-   Agora: assim que o #content está prestes a ser reescrito, se houver um
-   áudio tocando, ele é "resgatado" (movido, sem recriar — mantém o id="plAudio"
-   para não quebrar outras partes do código que dependem dele, como o ajuste
-   de tom por aparelho) para uma barrinha flutuante fora do #content. Toca em
-   qualquer tela até: você apertar ✕, o áudio acabar, ou outro áudio ser tocado
-   em qualquer lugar do app (a regra "só um de cada vez" de cima continua
-   valendo, pois o elemento resgatado continua no documento). */
+/* ======================= 51) 🎧 PLAYER PERSISTENTE: continua entre telas/modais =======================
+   Mantém o mesmo elemento <audio> (sem recriá-lo) numa barra flutuante quando a
+   tela que o contém é trocada ou fechada. Ao começar outro áudio, encerra e
+   remove o player anterior para que só o novo continue. */
 (function(){
   let miniEl=null, barNo=null;
 
-  function nomeAtual(){
-    try{ const n=document.getElementById('plNome'); if(n && n.textContent.trim()) return n.textContent.trim(); }catch(_){}
-    try{ const m=(DB.musicas||[]).find(x=>x.id===musicaAberta); if(m) return m.titulo; }catch(_){}
+  function audiosTocando(){
+    try{return [...document.querySelectorAll('audio#plAudio')].filter(a=>!a.paused);}catch(_){return [];}
+  }
+  function dentro(id,a){const el=document.getElementById(id);return !!(el&&a&&el.contains(a));}
+  function nomeAtual(a){
+    try{const p=a&&a.closest('.player');const n=p&&p.querySelector('.pt');if(n&&n.textContent.trim())return n.textContent.trim();}catch(_){}
+    try{const n=document.getElementById('plNome');if(n&&n.textContent.trim())return n.textContent.trim();}catch(_){}
+    try{const m=(DB.musicas||[]).find(x=>String(x.id)===String(musicaAberta));if(m)return m.titulo;}catch(_){}
     return '🎵 Áudio';
   }
   function criaBarra(){
-    if(barNo) return barNo;
-    barNo=document.createElement('div'); barNo.id='auMini'; barNo.className='au-mini';
-    barNo.innerHTML='<button id="auMiniPlay" aria-label="Pausar/Tocar">⏸</button>'+
-      '<span id="auMiniNome" class="au-mini-nm"></span>'+
-      '<button id="auMiniStop" aria-label="Parar">✕</button>';
-    document.body.appendChild(barNo);
-    barNo.querySelector('#auMiniPlay').onclick=()=>{ if(!miniEl) return; if(miniEl.paused) miniEl.play().catch(()=>{}); else miniEl.pause(); };
-    barNo.querySelector('#auMiniStop').onclick=()=>pararMini();
+    if(barNo&&barNo.isConnected)return barNo;
+    barNo=document.getElementById('auMini');
+    if(!barNo){
+      barNo=document.createElement('div');barNo.id='auMini';barNo.className='au-mini';
+      barNo.innerHTML='<button id="auMiniPlay" aria-label="Pausar/Tocar">⏸</button>'+
+        '<span id="auMiniNome" class="au-mini-nm"></span>'+
+        '<button id="auMiniStop" aria-label="Parar">✕</button>';
+      document.body.appendChild(barNo);
+    }
+    const bp=barNo.querySelector('#auMiniPlay'),bs=barNo.querySelector('#auMiniStop');
+    if(bp)bp.onclick=()=>{if(!miniEl)return;if(miniEl.paused)miniEl.play().catch(()=>{});else miniEl.pause();};
+    if(bs)bs.onclick=()=>pararMini();
     return barNo;
   }
-  function atualizaIcone(){ const b=barNo&&barNo.querySelector('#auMiniPlay'); if(!b||!miniEl) return; b.textContent=miniEl.paused?'▶':'⏸'; }
+  function atualizaIcone(){const b=barNo&&barNo.querySelector('#auMiniPlay');if(!b||!miniEl)return;b.textContent=miniEl.paused?'▶':'⏸';}
   function pararMini(){
-    if(miniEl){ try{ miniEl.pause(); }catch(_){} try{ miniEl.remove(); }catch(_){} miniEl=null; }
-    if(barNo) barNo.classList.remove('on');
+    const a=miniEl;miniEl=null;
+    if(a){try{a.pause();}catch(_){}try{a.remove();}catch(_){}}
+    if(barNo)barNo.classList.remove('on');
     document.body.classList.remove('au-mini-aberta');
   }
   window.__auPararMini=pararMini;
 
-  function migraSeTocando(){
+  function migraSeTocando(alvo){
     try{
-      const a=document.getElementById('plAudio');
-      if(!a || !(a instanceof HTMLMediaElement) || a.paused) return;
-      if(miniEl===a) return;
-      if(miniEl && miniEl!==a) pararMini();
-      const nome=nomeAtual();
-      a.controls=false; a.style.display='none';
-      criaBarra();
-      barNo.insertBefore(a, barNo.firstChild);
-      barNo.querySelector('#auMiniNome').textContent=nome;
-      barNo.classList.add('on'); document.body.classList.add('au-mini-aberta');
-      miniEl=a;
-      a.addEventListener('play',atualizaIcone); a.addEventListener('pause',atualizaIcone); a.addEventListener('ended',pararMini);
+      const a=alvo||audiosTocando()[0];
+      if(!a||a.paused||!a.isConnected)return;
+      if(miniEl===a)return;
+      if(miniEl&&miniEl!==a)pararMini();
+      const nome=nomeAtual(a);a.controls=false;a.style.display='none';
+      const b=criaBarra();b.insertBefore(a,b.firstChild);
+      const label=b.querySelector('#auMiniNome');if(label)label.textContent=nome;
+      b.classList.add('on');document.body.classList.add('au-mini-aberta');miniEl=a;
+      if(!a.dataset.auMiniEvents){
+        a.dataset.auMiniEvents='1';a.addEventListener('play',atualizaIcone);a.addEventListener('pause',atualizaIcone);a.addEventListener('ended',pararMini);
+      }
       atualizaIcone();
     }catch(_){}
   }
 
-  /* intercepta QUALQUER troca de tela que reescreva #content (go(), abrirMusica(),
-     editorCifra(), etc.) — funciona para qualquer tela atual e futura, sem precisar
-     alterar cada função que troca de página. */
-  const contentEl=document.getElementById('content');
-  if(contentEl){
-    const desc=Object.getOwnPropertyDescriptor(Element.prototype,'innerHTML') || Object.getOwnPropertyDescriptor(HTMLElement.prototype,'innerHTML');
-    if(desc && desc.set){
-      Object.defineProperty(contentEl,'innerHTML',{
-        configurable:true, enumerable:true,
-        get(){ return desc.get.call(this); },
-        set(v){ migraSeTocando(); desc.set.call(this,v); }
+  /* Antes de trocar ou fechar o contêiner, resgata o áudio ainda tocando. */
+  function interceptaInnerHTML(el){
+    if(!el)return;
+    try{
+      const d=Object.getOwnPropertyDescriptor(Element.prototype,'innerHTML')||Object.getOwnPropertyDescriptor(HTMLElement.prototype,'innerHTML');
+      if(!d||!d.set)return;
+      Object.defineProperty(el,'innerHTML',{configurable:true,enumerable:true,
+        get(){return d.get.call(this);},
+        set(v){const a=audiosTocando().find(x=>this.contains(x));if(a)migraSeTocando(a);d.set.call(this,v);}
       });
-    }
+    }catch(_){}
+  }
+  interceptaInnerHTML(document.getElementById('content'));
+  interceptaInnerHTML(document.getElementById('modalBox'));
+
+  /* Gancho adicional: cobre navegação/fechamento mesmo se a tela usar outro
+     método de renderização que não atribua diretamente a innerHTML. */
+  function envolveAntes(nome,cond){
+    const f=window[nome];if(typeof f!=='function'||f.__auPersistV186)return;
+    const g=function(){try{const a=audiosTocando().find(cond);if(a)migraSeTocando(a);}catch(_){}return f.apply(this,arguments);};
+    g.__auPersistV186=true;window[nome]=g;
+  }
+  envolveAntes('go',a=>dentro('content',a));
+  envolveAntes('abrirMusica',a=>dentro('content',a));
+  envolveAntes('editorCifra',a=>dentro('content',a));
+  envolveAntes('abrirModal',a=>dentro('modalBox',a));
+  envolveAntes('fecharModal',a=>dentro('modalBox',a));
+
+  /* Um novo áudio assumiu: para e remove a miniatura anterior imediatamente. */
+  if(!window.__auMiniTrocaV186){
+    window.__auMiniTrocaV186=true;
+    document.addEventListener('play',function(ev){
+      const t=ev.target;if(!(t instanceof HTMLMediaElement))return;
+      if(miniEl&&miniEl!==t)pararMini();
+    },true);
   }
 
-  const st=document.createElement('style'); st.textContent=`
+  const st=document.createElement('style');st.textContent=`
 .au-mini{position:fixed;left:10px;right:10px;bottom:10px;z-index:200;display:none;align-items:center;gap:10px;
   background:var(--verde-escuro,#0b3d2e);color:#fff;border-radius:16px;padding:8px 10px;box-shadow:0 6px 20px rgba(0,0,0,.35)}
 .au-mini.on{display:flex}
@@ -4158,9 +4182,8 @@ white-space:pre-wrap;font-family:inherit;font-size:14px;background:#f6faf8;borde
 .au-mini-nm{flex:1;min-width:0;font-size:13.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 body.au-mini-aberta .fab{bottom:142px}
 body.au-mini-aberta .toast{bottom:144px}
-`; document.head.appendChild(st);
+`;document.head.appendChild(st);
 })();
-
 
 /* ======================= COPIAR LETRA (v177) =======================
    Botão "📋 Copiar letra" na aba Letra de TODAS as músicas e hinos (Cantor, Harpa, HCC).

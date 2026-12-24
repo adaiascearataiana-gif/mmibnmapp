@@ -1,0 +1,30 @@
+ATUALIZAÇÃO v186 — PLAYER DE ÁUDIO PERSISTENTE
+
+BASE
+Preparada a partir do branch main no commit 65b288c (v185), que já contém a atualização de diagramação dos PDFs.
+
+O QUE MUDA
+- O áudio em reprodução é preservado ao navegar para outra tela; o mesmo elemento de áudio é movido para uma barra flutuante, sem recriá-lo.
+- O resgate funciona ao trocar o conteúdo principal e ao abrir/fechar janelas de áudio dos hinos.
+- Ao iniciar outro áudio, o anterior é pausado e removido da barra para evitar reprodução sobreposta. Vale para o player de música e para os áudios dos hinários.
+- O player continua com controles flutuantes de tocar/pausar e parar; a barra aparece enquanto a reprodução resgatada estiver ativa.
+- Atualiza o cache do service worker e a versão do app para v186.
+
+OBSERVAÇÃO
+Abrir uma tela com um áudio não inicia a reprodução automaticamente. Para evitar autoplay inesperado, o novo áudio começa quando o usuário toca em Reproduzir; nesse momento, o áudio anterior para imediatamente.
+
+INSTALAÇÃO E PUBLICAÇÃO PELO TERMUX
+Baixe o ZIP para a pasta Downloads e rode:
+
+termux-setup-storage
+cd ~/mmibnmapp
+unzip -o ~/storage/downloads/mmibnmapp_atualizacao_v186_audio_persistente.zip
+git status --short
+git add index.html sw.js extras.js LEIA_ME_ATUALIZACAO_v186.txt
+git commit -m "v186: manter áudio entre telas"
+git push
+
+Se “unzip” não existir: pkg install unzip -y
+Depois que o push terminar e o site publicar, feche e abra o app. O cache do service worker passa para v186.
+
+A atualização foi preparada localmente. Não foi feito commit nem push.
