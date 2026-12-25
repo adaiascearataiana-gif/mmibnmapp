@@ -2971,18 +2971,13 @@ aoMudar(function(){
 /* Painel → "🏷️ Conferir etiquetas de todas as músicas": mostra o que cada música tem e o que falta,
    e corrige o que dá para corrigir sozinho (letra que só estava dentro da cifra). */
 function letraDaCifra(cifra){
-  const c=String(cifra||''); if(!c.trim()) return '';
-  const box=document.createElement('div'); box.innerHTML=/<[a-z][\s\S]*>/i.test(c)? c : c.split('\n').map(l=>'<div>'+(l?escA(l):'<br>')+'</div>').join('');
-  let ls=[]; try{ ls=(window.__linhasDoHtml? window.__linhasDoHtml(box) : box.innerText.split('\n')); }catch(_){ ls=box.innerText.split('\n'); }
-  const fora=l=>{ const t=String(l).trim(); if(!t) return false;
-    if(window.__ehLinhaDeAcordes && window.__ehLinhaDeAcordes(t)) return true;
-    if(/^\[?\s*(intro|introdu[cç][aã]o|solo|final|ponte|interl[uú]dio|riff|tab)\b/i.test(t)) return true;
-    if(/^[A-Ga-g]?\|[-\d|hpbr\/\\~x\s]+\|?$/.test(t)) return true;
-    if(/^\[[^\]]+\]$/.test(t)) return true;
-    return false; };
-  const out=[]; ls.forEach(l=>{ if(fora(l)) return; const t=String(l).replace(/\s+$/,'').replace(/^\s+/,''); if(!t){ if(out.length&&out[out.length-1]!=='') out.push(''); return; } out.push(t); });
-  while(out.length&&out[out.length-1]==='') out.pop();
-  return out.join('\n');
+  if(window.__extrairLetraDaCifra) return window.__extrairLetraDaCifra(cifra);
+  const linhas=String(cifra||'').replace(/\r\n?/g,'\n').split('\n');
+  return linhas.filter(l=>{
+    const t=l.trim(); if(!t || /^\[[^\]]+\]$/.test(t)) return false;
+    try{ if(window.__ehLinhaDeAcordes && window.__ehLinhaDeAcordes(t)) return false; }catch(_){}
+    return !/^[A-Ga-g]?\|[-\d|hpbr\/\\~x\s]+\|?$/.test(t);
+  }).join('\n').trim();
 }
 function etqConfere(){
   const L=DB.musicas||[], r={tot:L.length,cifra:0,letra:0,audio:0,yt:0,semNada:[],letraNaCifra:[],cifraVazia:[],ytRuim:[],audioRuim:[]};
@@ -3372,11 +3367,44 @@ async function gerarPdfCifra(info){
   const fs=Math.max(7.5,Math.min(13,(W-2*M)/(maior*0.6))); const lh=fs*1.38;
   let pg=doc.addPage([W,H]), y=H-M;
   const txt=(t,x,f,sz,cor)=>pg.drawText(t,{x,y,size:sz,font:f,color:cor});
-  y-=18; txt(limpa(info.titulo||'Cifra'),M,F.hb,16,rgb(.08,.24,.18));
-  y-=15; txt(limpa([info.sub, info.tom?'Tom: '+info.tom:''].filter(Boolean).join('   -   ')),M,F.hr,10.5,rgb(.35,.43,.39));
+  const maxTitulo=W-2*M, largura=(t,f,sz)=>f.widthOfTextAtSize(t,sz);
+  const prefixoQueCabe=(t,f,sz,max)=>{ let s=''; for(const ch of t){ if(largura(s+ch,f,sz)>max) break; s+=ch; } return s.replace(/\s+$/,''); };
+  const quebraTextoPdf=(texto,f,sz,max,limite)=>{
+    const s=limpa(texto).replace(/\s+/g,' ').trim(); if(!s) return [];
+    const palavras=s.split(' '), linhas=[]; let linha='', truncado=false;
+    for(let i=0;i<palavras.length;i++){
+      const p=palavras[i], tentativa=linha? linha+' '+p : p;
+      if(largura(tentativa,f,sz)<=max){ linha=tentativa; continue; }
+      if(linha){ linhas.push(linha); linha=''; }
+      if(linhas.length>=limite){ truncado=true; break; }
+      if(largura(p,f,sz)<=max){ linha=p; continue; }
+      linha=prefixoQueCabe(p,f,sz,max); truncado=true; break;
+    }
+    if(linha) linhas.push(linha);
+    if(linhas.length>limite){ linhas.length=limite; truncado=true; }
+    if(truncado&&linhas.length){
+      const i=linhas.length-1, dots='...'; let fim=linhas[i].replace(/\s+$/,'');
+      while(fim&&largura(fim+dots,f,sz)>max) fim=fim.slice(0,-1).replace(/\s+$/,'');
+      linhas[i]=fim+dots;
+    }
+    return linhas;
+  };
+  const tituloPdf=limpa(info.titulo||'Cifra').trim()||'Cifra';
+  y-=18;
+  const tituloLinhas=quebraTextoPdf(tituloPdf,F.hb,16,maxTitulo,2);
+  tituloLinhas.forEach((l,i)=>{ txt(l,M,F.hb,16,rgb(.08,.24,.18)); if(i<tituloLinhas.length-1) y-=19; });
+  y-=15;
+  const subtitulo=limpa([info.sub, info.tom?'Tom: '+info.tom:''].filter(Boolean).join('   -   '));
+  const subLinhas=quebraTextoPdf(subtitulo,F.hr,10.5,maxTitulo,2);
+  subLinhas.forEach((l,i)=>{ txt(l,M,F.hr,10.5,rgb(.35,.43,.39)); if(i<subLinhas.length-1) y-=12; });
   y-=8; pg.drawLine({start:{x:M,y},end:{x:W-M,y},thickness:.7,color:rgb(.78,.84,.81)}); y-=6;
   const ehAc=l=>!!(window.__ehLinhaDeAcordes&&l.trim()&&__ehLinhaDeAcordes(l));
-  const nova=()=>{ pg=doc.addPage([W,H]); y=H-M; y-=10; txt(limpa(info.titulo||''),M,F.hi,9,rgb(.55,.59,.57)); y-=8; };
+  const nova=()=>{
+    pg=doc.addPage([W,H]); y=H-M; y-=10;
+    const cab=quebraTextoPdf(tituloPdf,F.hi,9,maxTitulo,2);
+    cab.forEach((l,i)=>{ txt(l,M,F.hi,9,rgb(.55,.59,.57)); if(i<cab.length-1) y-=11; });
+    y-=8;
+  };
   for(let i=0;i<linhas.length;i++){
     const l=linhas[i]; const par= ehAc(l) && linhas[i+1]!=null && linhas[i+1].trim() && !ehAc(linhas[i+1]);
     if(y-(par?2:1)*lh < M+14) nova();

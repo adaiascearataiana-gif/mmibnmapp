@@ -1,0 +1,32 @@
+ATUALIZAÇÃO v187 — LETRA SEM ACORDES + TÍTULO DO PDF
+
+BASE
+Preparada sobre o main atualizado, commit c987bf8 (v186: manter áudio entre telas).
+
+O QUE MUDA
+- A extração da letra agora usa um único helper no editor e no check-up das etiquetas. Remove linhas de acordes (inclusive acordes estendidos), acordes entre colchetes no meio dos versos, marcações/seções, tablaturas e metadados; mantém apenas as linhas cantadas e as separações entre estrofes.
+- A conferência da cifra colada também passa a comparar a letra sem os acordes.
+- No PDF individual da cifra, títulos longos quebram em até duas linhas, com a largura medida pela fonte do PDF e respeitando as margens. O título das páginas seguintes também fica dentro da página; se exceder duas linhas, termina com reticências.
+- Versão do app e cache do Service Worker atualizados para v187.
+
+INSTALAÇÃO E PUBLICAÇÃO PELO TERMUX
+Baixe mmibnmapp_atualizacao_v187_letra_pdf.zip para Downloads. No Termux:
+
+termux-setup-storage
+cd ~/mmibnmapp
+git pull --ff-only origin main
+unzip -o ~/storage/downloads/mmibnmapp_atualizacao_v187_letra_pdf.zip
+git status --short
+git add index.html extras.js cifras.js sw.js LEIA_ME_ATUALIZACAO_v187.txt
+git commit -m "v187: extrair letra sem acordes e ajustar título do PDF"
+git push
+
+Se “unzip” não existir: pkg install unzip -y
+Depois do push, aguarde a publicação do site e feche/abra o app. O cache do Service Worker passa para v187.
+
+TESTES EXECUTADOS
+- Sintaxe JavaScript verificada em index.html (scripts inline), extras.js, cifras.js e melhorias.js.
+- Extração verificada com cifra em texto e HTML marcado: acordes em linha, acordes inline, seções e tablatura não entram na letra.
+- Layout do título verificado com título longo e com palavra sem espaços: cada linha desenhada fica dentro da largura útil da página.
+
+A atualização foi preparada localmente. Não foi feito commit nem push.

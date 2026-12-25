@@ -26,7 +26,7 @@ function linksDe(m){
 }
 /* ---------- conferência: a cifra colada corresponde à letra cadastrada? ---------- */
 function palavras(txt){ return semA(txt).replace(/[^a-z0-9\s]/g,' ').split(/\s+/).filter(w=>w.length>2); }
-function letraDaCifra(txt){ return String(txt||'').split('\n').filter(l=>!ehC(l) && !/^\s*\[[^\]]*\]\s*$/.test(l) && !/^\s*[A-Ga-g]?\|[-\d|]/.test(l)).join('\n'); }
+function letraDaCifra(txt){ return window.__extrairLetraDaCifra? window.__extrairLetraDaCifra(txt) : String(txt||'').split('\n').filter(l=>!ehC(l) && !/^\s*\[[^\]]*\]\s*$/.test(l) && !/^\s*[A-Ga-g]?\|[-\d|]/.test(l)).join('\n'); }
 function confere(m,txt){
   const a=palavras(m.letra||''), b=palavras(letraDaCifra(txt));
   const tri=arr=>{ const s=new Set(); for(let i=0;i+2<arr.length;i++) s.add(arr[i]+' '+arr[i+1]+' '+arr[i+2]); return s; };

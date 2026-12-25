@@ -1429,22 +1429,56 @@ const NOTAS=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
 const CORES=['#000000','#434343','#666666','#999999','#b7b7b7','#ffffff','#c0392b','#e74c3c','#e67e22','#f1c40f','#2ecc71','#27ae60','#1abc9c','#3498db','#2980b9','#8e44ad','#9b59b6','#145c43','#0b3d2e','#c9a200','#d35400','#16a085','#2c3e50','#7f8c8d'];
 let _edUndo=[], _edRedo=[], _edCur='', _edTimer=null;
 function edEl(){ return document.getElementById('edCifra'); }
-/* Extrai só a letra a partir da cifra que o ADM está editando: tira linhas só de
-   acordes, tira [Acorde]/[Seção] no meio do texto, preserva as quebras entre
-   estrofes. O campo Letra continua um textarea normal, editável depois. */
+/* Extrai só o texto cantado: remove acordes (em linha ou entre colchetes),
+   títulos de seção, tablaturas e metadados. Usado pelo editor e pelo check-up. */
+function extrairLetraDaCifra(fonte){
+  const bruto=String(fonte||'').replace(/\r\n?/g,'\n'); if(!bruto.trim()) return '';
+  let linhas=[];
+  if(/<[a-z!/][\s\S]*>/i.test(bruto)){
+    const box=document.createElement('div'); box.innerHTML=bruto;
+    box.querySelectorAll('script,style,iframe,object,embed,template').forEach(n=>n.remove());
+    box.querySelectorAll('.cf-ch,.ch,.cf-tab,.cf-ac,.cf-sec,.cf-lb').forEach(n=>n.remove());
+    try{ linhas=window.__linhasDoHtml? window.__linhasDoHtml(box) : (box.innerText||box.textContent||'').split('\n'); }
+    catch(_){ linhas=(box.innerText||box.textContent||'').split('\n'); }
+  } else linhas=bruto.split('\n');
+  const ehAcorde=t=>{
+    const s=String(t||'').trim().replace(/^\(|\)$/g,''); if(!s) return false;
+    try{ if(window.__ehAcorde) return !!window.__ehAcorde(s); }catch(_){}
+    return /^[A-G](?:#|b)?(?:(?:m|M|maj|min|dim|aug|sus|add|º|°|ø|Δ|o)?(?:\d+[A-Za-z#b+\-]*|\+)?)?(?:\([^)]*\))?(?:\/(?:[A-G](?:#|b)?|\d+(?:[#b+\-]|\(\d+\))?))*$/.test(s);
+  };
+  const ehLinhaAcordes=l=>{
+    const s=String(l||'').trim(); if(!s) return false;
+    try{ if(window.__ehLinhaDeAcordes) return !!window.__ehLinhaDeAcordes(s); }catch(_){}
+    const tx=s.replace(/^(?:intro(?:du[cç][aã]o)?|solo|riff)\s*[:\-–]\s*/i,'').trim();
+    const toks=tx.split(/\s+/).filter(Boolean); let n=0;
+    return !!toks.length && toks.every(v=>{
+      if(ehAcorde(v.replace(/[()[\],.;:]/g,''))){ n++; return true; }
+      return /^(?:\|+|%|[-./()]+|(?:\d+x|x\d+|bis))$/i.test(v);
+    }) && n>0;
+  };
+  const ehTab=l=>/^[A-Ga-g]?\|[-\d|hpbr\/\\~x\s]+\|?$/.test(l);
+  const metadado=/^(?:tom|tonalidade|ritmo|compasso|capo|capotraste|afina[cç][aã]o|bpm|tempo|andamento|arranjo)\s*[:\-–]/i;
+  const rotulo=/^(?:(?:\d+|[ivxlcdm]+)\s*[.)-]?\s*)?(?:intro(?:du[cç][aã]o)?|solo|final|ponte|interl[uú]dio|riff|tab|instrumental|coro|refr[aã]o|pr[eé]-refr[aã]o|verso|estrofe|parte)(?:\s+(?:\d+|[ivxlcdm]+))?(?:\s*\(?\d+\s*x\)?)?$/i;
+  const secaoInicio=/^\s*(?:intro(?:du[cç][aã]o)?|solo|final|ponte|interl[uú]dio|riff|tab|instrumental|coro|refr[aã]o|pr[eé]-refr[aã]o|verso(?:\s+\d+)?|estrofe(?:\s+\d+)?|parte\s+\d+)\s*[:\-–]\s*/i;
+  const out=[];
+  linhas.forEach(l=>{
+    let t=String(l||'').replace(/\u00a0/g,' ').replace(/[\t ]+/g,' ').trim();
+    if(!t){ if(out.length&&out[out.length-1]!=='') out.push(''); return; }
+    if(metadado.test(t) || /^(?:\(?\d+\s*x\)?|x\s*\d+|bis|repete)$/i.test(t)) return;
+    t=t.replace(/\[[^\]\n]*\]/g,'').replace(secaoInicio,'').replace(/[\t ]+/g,' ').trim();
+    if(!t) return;
+    if(metadado.test(t) || ehLinhaAcordes(t) || ehTab(t) || rotulo.test(t)) return;
+    out.push(t);
+  });
+  while(out.length&&out[0]==='') out.shift(); while(out.length&&out[out.length-1]==='') out.pop();
+  return out.join('\n');
+}
+window.__extrairLetraDaCifra=extrairLetraDaCifra;
+/* O campo Letra continua um textarea normal, editável depois. */
 function criarLetraDaCifra(){
   const el=edEl(); if(!el) return;
-  const ehLinhaCh=s=>/^\s*([A-G][#b]?(m|maj|min|sus|dim|aug|add)?[0-9]?(\/[A-G][#b]?)?\s*)+$/.test(s)&&!!s.trim();
-  const txt=(el.innerText||el.textContent||'');
-  if(!txt.trim()) return toast('Não há cifra para extrair a letra.');
-  const linhas=txt.split('\n').map(l=>{
-    if(!l.trim()) return ''; /* linha já vazia: mantém como separador de estrofe */
-    const semColchetes=l.replace(/\[[^\]\n]{1,20}\]/g,'').replace(/[ \t]{2,}/g,' ').replace(/[ \t]+$/,'');
-    if(!semColchetes.trim()) return null; /* só tinha [acorde]/[seção]: descarta a linha */
-    if(ehLinhaCh(semColchetes)) return null; /* sobrou só acorde solto: descarta a linha */
-    return semColchetes;
-  }).filter(l=>l!==null);
-  const letra=linhas.join('\n').replace(/\n{3,}/g,'\n\n').trim();
+  const fonte=el.innerHTML||el.innerText||el.textContent||'';
+  const letra=window.__extrairLetraDaCifra? window.__extrairLetraDaCifra(fonte) : String(fonte).replace(/<[^>]*>/g,'').split('\n').filter(l=>l.trim()).join('\n');
   if(!letra) return toast('Não encontrei letra na cifra (só havia acordes/seções).');
   const campo=document.getElementById('edLetra'); if(!campo) return;
   if(campo.value.trim() && campo.value.trim()!==letra){
@@ -2404,7 +2438,7 @@ async function salvarDriveCfg(){
   _gisTok=null; _gisExp=0; toast('Client ID salvo!'); go('admin');
 }
 /* ---------- PWA + NOTIFICACOES ---------- */
-window.APP_V='v186';
+window.APP_V='v187';
 /* Confere a versão direto na rede (sem depender do ciclo do service worker):
    se o sw.js estiver à frente do que está rodando, limpa os caches do app
    e recarrega — a página vem nova da rede e os scripts também. */
