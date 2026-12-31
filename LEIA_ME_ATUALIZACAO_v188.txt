@@ -1,0 +1,35 @@
+ATUALIZAÇÃO v188 — COMPARTILHAR VERSÍCULO COMO IMAGEM
+
+BASE
+Continua sobre o main atualizado indicado anteriormente (commit c987bf8, v186). Este pacote mantém também as correções da v187:
+- Extração de letra a partir da cifra, sem linhas de acordes, acordes inline, seções, tablaturas ou metadados; usada no editor e no check-up.
+- Título longo do PDF individual da cifra quebrado em até duas linhas dentro das margens.
+
+NOVIDADE v188
+- Ao tocar em “Compartilhar” no popup do Versículo do momento ou ao selecionar um versículo na leitura da Bíblia, o app monta uma arte PNG elegante com o versículo, referência, moldura verde/dourada, crédito da Bíblia Livre e a logo oficial do Ministério de Música IBNM (`icon-512.png`).
+- Em aparelhos compatíveis, abre o compartilhamento nativo com a imagem anexada e o texto como legenda.
+- Se o aparelho não aceitar compartilhar arquivos, salva a arte em Downloads e copia o texto para facilitar o envio manual. Se a geração da arte falhar, mantém a alternativa de compartilhar/copiar o texto.
+- Versão do app e cache do Service Worker atualizados para v188.
+
+INSTALAÇÃO E PUBLICAÇÃO PELO TERMUX
+Baixe `mmibnmapp_atualizacao_v188_versiculo_imagem.zip` para Downloads. No Termux:
+
+termux-setup-storage
+cd ~/mmibnmapp
+git pull --ff-only origin main
+unzip -o ~/storage/downloads/mmibnmapp_atualizacao_v188_versiculo_imagem.zip
+git status --short
+git add index.html extras.js cifras.js biblia.js sw.js LEIA_ME_ATUALIZACAO_v188.txt
+git commit -m "v188: compartilhar versículo como imagem com logo"
+git push
+
+Se “unzip” não existir: pkg install unzip -y
+Depois do push, aguarde a publicação do site e feche/abra o app. O cache do Service Worker passa para v188.
+
+TESTES EXECUTADOS
+- Sintaxe JavaScript verificada em `biblia.js`, `extras.js`, `cifras.js`, `melhorias.js` e nos scripts inline do `index.html`.
+- Teste automatizado do gerador PNG: logo, texto do versículo, referência, crédito e rodapé presentes; textos longos recebem altura adicional.
+- Testes anteriores da v187: extração de letra em texto/HTML e limite de largura do título do PDF.
+- ZIP conferido após a criação.
+
+A atualização foi preparada localmente. Não foi feito commit nem push.

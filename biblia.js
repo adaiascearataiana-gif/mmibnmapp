@@ -17,6 +17,10 @@ const LS = { g:k=>{ try{ return localStorage.getItem(k); }catch(_){ return null;
 const LIV = window.BIBLIA_LIVROS, CAPS = window.BIBLIA_CAPS, VS = window.BIBLIA_VERSOS;
 const ref = (b,c,v) => LIV[b][0]+' '+c+':'+v;
 const CREDITO = 'Bíblia Livre · CC BY 3.0 BR';
+/* Logo local do app: incluída na arte do versículo e disponível mesmo sem CDN. */
+const LOGO_VERSICULO = typeof Image==='undefined' ? Promise.resolve(null) : new Promise(resolve=>{
+  const im=new Image(); im.onload=()=>resolve(im); im.onerror=()=>resolve(null); im.src='icon-512.png';
+});
 /* Versões: a Bíblia Livre fica no aparelho; as outras têm direitos autorais e abrem no Bible.com (YouVersion) no mesmo capítulo */
 const VERSOES=[{k:'BL',nm:'Bíblia Livre',sub:'no aparelho · funciona sem internet'},
   {k:'ARA',id:1608,nm:'Almeida Revista e Atualizada'},{k:'ARC',id:212,nm:'Almeida Revista e Corrigida'},{k:'A21',id:2645,nm:'Almeida Século 21'},
@@ -60,7 +64,7 @@ function popup(verso,manual){
   document.querySelectorAll('.vd-bg').forEach(x=>x.remove());
   const v=(Array.isArray(verso)&&Array.isArray(verso[0]))?verso[0]:verso;
   if(!Array.isArray(v)||v.length<4) return;
-  const [b,c,n,t]=v, referencia=ref(b,c,n), textoCompartilhado=t+'\n— '+referencia;
+  const [b,c,n,t]=v, referencia=ref(b,c,n);
   const bg=document.createElement('div'); bg.className='vd-bg';
   bg.innerHTML='<div class="vd" role="dialog" aria-modal="true" aria-label="Versículo do momento">'+
     '<div class="vd-top"><span>📖 Versículo do momento</span><button class="vd-x" aria-label="Fechar">✕</button></div>'+
@@ -74,7 +78,7 @@ function popup(verso,manual){
   bg.querySelector('.vd-x').onclick=fecha; bg.querySelector('.vd-amem').onclick=fecha;
   bg.querySelectorAll('[data-a]').forEach(x=>x.onclick=()=>{ const a=x.dataset.a;
     if(a==='ler'){ fecha(); BB.b=b; BB.c=c; BB.v=n; BB.modo='ler'; salvaPos(); go('biblia'); abreVer(b,c,n); }
-    else if(a==='comp') compartilha(textoCompartilhado);
+    else if(a==='comp') compartilha(t,referencia);
     else if(a==='off'){ LS.s('ibnm_vers_off','1'); limparFilaVersiculos(); if(window.definirPrefPush) window.definirPrefPush('versiculo',false); fecha(); try{ toast('Versículo do momento desligado. Para ligar: Menu → Bíblia.'); }catch(_){} } });
 }
 window.versiculoAgora=function(){ const v=versoAleatorio(); if(v) popup(v,true); };
@@ -86,9 +90,88 @@ window.abrirVersiculoPush=function(link){
   tentarMostrarVersoPendente();
   return true;
 };
-async function compartilha(txt){
-  try{ if(navigator.share){ await navigator.share({text:txt}); return; } }catch(_){ return; }
-  try{ await navigator.clipboard.writeText(txt); toast('Copiado! Cole no WhatsApp. 📋'); }catch(_){ prompt('Copie o versículo:',txt); }
+function caminhoArredondado(ctx,x,y,w,h,r){
+  const q=Math.min(r,w/2,h/2); ctx.beginPath();
+  if(ctx.roundRect){ ctx.roundRect(x,y,w,h,q); return; }
+  ctx.moveTo(x+q,y); ctx.arcTo(x+w,y,x+w,y+h,q); ctx.arcTo(x+w,y+h,x,y+h,q);
+  ctx.arcTo(x,y+h,x,y,q); ctx.arcTo(x,y,x+w,y,q); ctx.closePath();
+}
+function quebraTextoCanvas(ctx,txt,maxW){
+  const palavras=String(txt||'').replace(/\s+/g,' ').trim().split(' ').filter(Boolean), linhas=[]; let atual='';
+  palavras.forEach(p=>{
+    if(ctx.measureText(p).width>maxW){
+      if(atual){ linhas.push(atual); atual=''; }
+      let parte=''; Array.from(p).forEach(ch=>{ if(parte&&ctx.measureText(parte+ch).width>maxW){ linhas.push(parte); parte=ch; } else parte+=ch; });
+      if(parte) atual=parte;
+      return;
+    }
+    const teste=atual? atual+' '+p : p;
+    if(atual&&ctx.measureText(teste).width>maxW){ linhas.push(atual); atual=p; } else atual=teste;
+  });
+  if(atual) linhas.push(atual); return linhas.length?linhas:[''];
+}
+async function geraArteVersiculo(texto,referencia){
+  const W=1080, cv=document.createElement('canvas'); cv.width=W; cv.height=1350;
+  let ctx=cv.getContext('2d'); if(!ctx) throw new Error('canvas indisponível');
+  const fonte='system-ui,-apple-system,Segoe UI,Roboto,sans-serif';
+  let tam=58, linhas=[], alturaLinha=0;
+  for(let size=58;size>=38;size-=2){ tam=size; ctx.font='normal '+size+'px Georgia, "Times New Roman", serif'; linhas=quebraTextoCanvas(ctx,texto,W-220); alturaLinha=Math.round(size*1.42); if(linhas.length*alturaLinha<=560) break; }
+  const alturaTexto=linhas.length*alturaLinha, areaY=465, areaH=560;
+  const textoY=areaY+Math.max(0,(areaH-alturaTexto)/2), textoFim=textoY+alturaTexto;
+  ctx.font='700 32px '+fonte; const refs=quebraTextoCanvas(ctx,referencia,W-220), refY=textoFim+48, alturaRef=refs.length*42;
+  const linhaRodape=Math.max(1120,refY+alturaRef+55), H=Math.max(1350,linhaRodape+180);
+  cv.height=H; ctx=cv.getContext('2d');
+  const fundo=ctx.createLinearGradient(0,0,W,H); fundo.addColorStop(0,'#062d23'); fundo.addColorStop(.52,'#0b4d38'); fundo.addColorStop(1,'#082f26');
+  ctx.fillStyle=fundo; ctx.fillRect(0,0,W,H);
+  const brilho=ctx.createRadialGradient(W/2,300,30,W/2,300,720); brilho.addColorStop(0,'rgba(55,145,101,.32)'); brilho.addColorStop(1,'rgba(5,36,27,0)');
+  ctx.fillStyle=brilho; ctx.fillRect(0,0,W,H);
+  /* Moldura verde e dourada, com detalhes musicais discretos. */
+  ctx.save(); ctx.globalAlpha=.09; ctx.fillStyle='#f4d56a'; ctx.font='220px Georgia,serif'; ctx.fillText('♪',82,H-270); ctx.font='190px Georgia,serif'; ctx.fillText('♫',W-250,470); ctx.restore();
+  ctx.strokeStyle='rgba(231,197,76,.78)'; ctx.lineWidth=3; caminhoArredondado(ctx,28,28,W-56,H-56,34); ctx.stroke();
+  ctx.strokeStyle='rgba(231,197,76,.28)'; ctx.lineWidth=1.5; caminhoArredondado(ctx,42,42,W-84,H-84,28); ctx.stroke();
+  /* A imagem oficial já presente no app; se não carregar, desenha uma marca IBNM simples. */
+  const logo=await LOGO_VERSICULO, lx=(W-252)/2, ly=72;
+  ctx.save(); ctx.shadowColor='rgba(0,0,0,.34)'; ctx.shadowBlur=24; ctx.fillStyle='#f7f4e8'; caminhoArredondado(ctx,lx,ly,252,252,22); ctx.fill(); ctx.restore();
+  ctx.save(); caminhoArredondado(ctx,lx+8,ly+8,236,236,16); ctx.clip();
+  if(logo && logo.naturalWidth) ctx.drawImage(logo,lx+8,ly+8,236,236);
+  else { ctx.fillStyle='#0c7044'; ctx.fillRect(lx+8,ly+8,236,236); ctx.fillStyle='#f1d04c'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.font='bold 100px Georgia,serif'; ctx.fillText('✝',W/2,ly+102); ctx.font='bold 36px '+fonte; ctx.fillText('IBNM',W/2,ly+197); }
+  ctx.restore();
+  ctx.strokeStyle='#e8ca58'; ctx.lineWidth=3; caminhoArredondado(ctx,lx,ly,252,252,22); ctx.stroke();
+  ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillStyle='#f2d76e'; ctx.font='700 24px '+fonte;
+  ctx.fillText('VERSÍCULO DO MOMENTO',W/2,370);
+  ctx.strokeStyle='rgba(242,215,110,.7)'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(W/2-95,410); ctx.lineTo(W/2-18,410); ctx.moveTo(W/2+18,410); ctx.lineTo(W/2+95,410); ctx.stroke();
+  ctx.fillStyle='#f2d76e'; ctx.beginPath(); ctx.arc(W/2,410,5,0,Math.PI*2); ctx.fill();
+  ctx.textAlign='center'; ctx.textBaseline='top'; ctx.fillStyle='#fffdf5'; ctx.font='normal '+tam+'px Georgia, "Times New Roman", serif';
+  const alturaLinhaFinal=Math.round(tam*1.42); linhas.forEach((l,i)=>ctx.fillText(l,W/2,textoY+i*alturaLinhaFinal));
+  ctx.fillStyle='#f2d76e'; ctx.font='700 32px '+fonte; ctx.textBaseline='top'; refs.forEach((l,i)=>ctx.fillText(l,W/2,refY+i*42));
+  ctx.strokeStyle='rgba(242,215,110,.65)'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(112,linhaRodape); ctx.lineTo(W-112,linhaRodape); ctx.stroke();
+  ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillStyle='#f5e6a8'; ctx.font='700 23px '+fonte; ctx.fillText('MINISTÉRIO DE MÚSICA IBNM',W/2,linhaRodape+48);
+  ctx.fillStyle='#b7d3c7'; ctx.font='20px '+fonte; ctx.fillText(CREDITO,W/2,linhaRodape+91);
+  ctx.fillStyle='rgba(223,239,231,.72)'; ctx.font='17px '+fonte; ctx.fillText('Compartilhado pelo app Ministério de Música IBNM',W/2,linhaRodape+128);
+  return new Promise((resolve,reject)=>cv.toBlob(b=>b?resolve(b):reject(new Error('não foi possível gerar o PNG')),'image/png'));
+}
+function baixaImagemVersiculo(blob,nome){
+  const url=URL.createObjectURL(blob), a=document.createElement('a'); a.href=url; a.download=nome; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),15000);
+}
+async function compartilha(texto,referencia){
+  const txt=String(texto||'').trim(), refTxt=String(referencia||'').trim(); if(!txt) return;
+  try{ toast('Preparando a imagem do versículo…'); }catch(_){}
+  const legenda='“'+txt+'”'+(refTxt?'\n— '+refTxt:'');
+  const slug=(refTxt||'versiculo').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9]+/g,'_').replace(/^_|_$/g,'');
+  let imagem=null; try{ imagem=await geraArteVersiculo(txt,refTxt); }catch(_){}
+  if(imagem && typeof File!=='undefined' && navigator.share){
+    const arquivo=new File([imagem],'versiculo_'+(slug||'biblico')+'.png',{type:'image/png'});
+    let pode=true; try{ if(navigator.canShare) pode=navigator.canShare({files:[arquivo]}); }catch(_){ pode=false; }
+    if(pode){ try{ await navigator.share({files:[arquivo],title:'Versículo do momento — '+(refTxt||'Bíblia'),text:legenda}); toast('Versículo compartilhado como imagem ✓'); return; }
+      catch(err){ if(err&&err.name==='AbortError') return; } }
+  }
+  if(imagem){
+    baixaImagemVersiculo(imagem,'versiculo_'+(slug||'biblico')+'.png');
+    let copiou=false; try{ if(navigator.clipboard&&navigator.clipboard.writeText){ await navigator.clipboard.writeText(legenda); copiou=true; } }catch(_){}
+    toast(copiou?'Imagem salva em Downloads e texto copiado. Anexe a imagem ao compartilhar.':'Imagem salva em Downloads. Anexe-a ao compartilhar.'); return;
+  }
+  try{ if(navigator.share){ await navigator.share({text:legenda}); toast('Imagem indisponível neste aparelho; versículo compartilhado como texto.'); return; } }catch(err){ if(err&&err.name==='AbortError') return; }
+  try{ await navigator.clipboard.writeText(legenda); toast('Não consegui gerar a imagem; texto copiado. 📋'); }catch(_){ prompt('Não consegui gerar a imagem. Copie o versículo:',legenda); }
 }
 if(typeof window.abrirLinkNotif==='function'){
   const _abrirLinkNotifVerso=window.abrirLinkNotif;
@@ -164,7 +247,7 @@ window.bbPula=d=>{ let b=BB.b,c=BB.c+d; if(c<1){ if(b===0) return; b--; c=CAPS[b
 window.bbFonte=d=>{ BB.fs=Math.max(14,Math.min(30,BB.fs+d*2)); salvaPos(); const t=document.querySelector('.bb-txt'); if(t) t.style.fontSize=BB.fs+'px'; };
 window.bbVerso=v=>{ const t=(BIBLIA_TXT[BB.b][BB.c-1]||[])[v-1]; if(!t) return; BB.v=v;
   document.querySelectorAll('.bb-txt p.mar').forEach(p=>p.classList.remove('mar')); const p=document.getElementById('bbv'+v); if(p) p.classList.add('mar');
-  compartilha(t+'\n— '+ref(BB.b,BB.c,v)); };
+  compartilha(t,ref(BB.b,BB.c,v)); };
 window.bbVersOn=on=>{ LS.s('ibnm_vers_off',on?'':'1'); if(!on) _versosPendentes=[]; if(window.definirPrefPush) window.definirPrefPush('versiculo',!!on); try{ toast(on?'Versículo do momento ligado 📖':'Versículo do momento desligado.'); }catch(_){} };
 
 if(typeof ROTAS!=='undefined'){
