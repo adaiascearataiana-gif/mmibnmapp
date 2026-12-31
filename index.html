@@ -2007,9 +2007,14 @@ async function logout(){ try{ await sb.auth.signOut(); }catch(e){} try{sessionSt
 async function fazerLogin(){
   const email=$('#liEmail').value.trim().toLowerCase(), senha=$('#liSenha').value;
   if(!email||!senha) return erro('loginErr','Preencha e-mail e senha.');
-  const {error}=await sb.auth.signInWithPassword({email,password:senha});
-  if(error) return erro('loginErr','E-mail ou senha incorretos.');
-  await bootSessao();
+  try{
+    const {error}=await sb.auth.signInWithPassword({email,password:senha});
+    if(error) return erro('loginErr','E-mail ou senha incorretos.');
+    await bootSessao();
+  }catch(e){
+    const msg=String(e&&e.message||e);
+    erro('loginErr',/fetch|network|failed to load/i.test(msg)?'Não consegui conectar ao servidor de autenticação. Confira a internet ou tente outra rede.':'Não foi possível entrar agora. Tente novamente.');
+  }
 }
 async function fazerCadastro(){
   const nome=$('#cNome').value.trim(), nasc=$('#cNasc').value, email=$('#cEmail').value.trim().toLowerCase();
@@ -2053,9 +2058,14 @@ async function loginGoogle(){
 async function enviarRecupera(){
   const email=$('#recEmail').value.trim().toLowerCase();
   if(!/^[^@]+@[^@]+\.[^@]+$/.test(email)) return erro('recErr','E-mail inválido.');
-  const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:_redirectLimpo()});
-  if(error) return erro('recErr',error.message);
-  $('#recErr').innerHTML='<div class="ok-msg">Enviamos um link de redefinição para '+esc(email)+'. Verifique seu e-mail.</div>';
+  try{
+    const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:_redirectLimpo()});
+    if(error) return erro('recErr',error.message);
+    $('#recErr').innerHTML='<div class="ok-msg">Enviamos um link de redefinição para '+esc(email)+'. Verifique seu e-mail.</div>';
+  }catch(e){
+    const msg=String(e&&e.message||e);
+    erro('recErr',/fetch|network|failed to load/i.test(msg)?'O celular não conseguiu se conectar ao servidor. Troque de rede ou desative temporariamente VPN/DNS privado e tente de novo.':'Não foi possível solicitar a redefinição agora. Tente novamente mais tarde.');
+  }
 }
 async function salvarSenha(){
   const nova=$('#tsNova').value;
@@ -2066,15 +2076,27 @@ async function salvarSenha(){
   fecharModal(); toast('Senha alterada com sucesso!');
 }
 /* ---------- BOOT / CARGA ---------- */
+function authTelaFalhaConexao(){
+  try{ telaLogin(); }catch(_){}
+  const box=document.getElementById('loginErr');
+  if(box) box.innerHTML='<div class="err-msg">Não foi possível conectar ao servidor de autenticação. Confira a internet ou tente outra rede.</div><button type="button" class="btn" style="width:100%;margin-top:8px" onclick="bootCloud()">Tentar novamente</button>';
+}
 async function bootCloud(){
   try{ if(!sb) sb=supabase.createClient(SUPA_URL,SUPA_KEY); }
-  catch(e){ telaLogin(); return; }
+  catch(e){ authTelaFalhaConexao(); return; }
   _limpaErroAuth();
-  const {data:{session}}=await sb.auth.getSession();
-  if(!session){ telaLogin();
-    sb.auth.onAuthStateChange((_e,s)=>{ if(s&&!_booted) bootSessao(); });
-    return; }
-  await bootSessao();
+  try{
+    const r=await sb.auth.getSession();
+    if(r&&r.error) throw r.error;
+    const session=r&&r.data&&r.data.session;
+    if(!session){ telaLogin();
+      sb.auth.onAuthStateChange((_e,s)=>{ if(s&&!_booted) bootSessao().catch(authTelaFalhaConexao); });
+      return; }
+    await bootSessao();
+  }catch(e){
+    console.warn('Falha ao consultar a sessão do app:',e);
+    _booted=false; authTelaFalhaConexao();
+  }
 }
 async function bootSessao(){
   if(_booted) return;
@@ -2438,7 +2460,7 @@ async function salvarDriveCfg(){
   _gisTok=null; _gisExp=0; toast('Client ID salvo!'); go('admin');
 }
 /* ---------- PWA + NOTIFICACOES ---------- */
-window.APP_V='v188';
+window.APP_V='v189';
 /* Confere a versão direto na rede (sem depender do ciclo do service worker):
    se o sw.js estiver à frente do que está rodando, limpa os caches do app
    e recarrega — a página vem nova da rede e os scripts também. */
